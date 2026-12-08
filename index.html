@@ -710,660 +710,720 @@
 
     <canvas id="cvs" hidden></canvas>
 
-  <script>
-      const CLOUD_NAME = "aqx30b4q";
-      const UPLOAD_PRESET = "Nf.StudioPhotoMini";
+<script>
+  const CLOUD_NAME = "aqx30b4q";
+  const UPLOAD_PRESET = "Nf.StudioPhotoMini";
 
-      const BINGKAI = [
-        {
-          nama: "Classic White (3 Pose)",
-          p: 3,
-          bg: "#FFFFFF",
-          tc: "#1E293B",
-          txt: "NF.StudioPhotoMini • 2026",
-        },
-        {
-          nama: "Midnight Black (3 Pose)",
-          p: 3,
-          bg: "#111827",
-          tc: "#F9FAFB",
-          txt: "NF.StudioPhotoMini",
-        },
-        {
-          nama: "Red Velvet (4 Pose)",
-          p: 4,
-          bg: "#B91C1C",
-          tc: "#FEF2F2",
-          txt: "NF.StudioPhotoMini",
-        },
-        {
-          nama: "Soft Cream (4 Pose)",
-          p: 4,
-          bg: "#FEF3C7",
-          tc: "#78350F",
-          txt: "NF.StudioPhotoMini",
-        },
-      ];
+  const BINGKAI = [
+    {
+      nama: "Classic White (3 Pose)",
+      p: 3,
+      bg: "#FFFFFF",
+      tc: "#1E293B",
+      txt: "NF.StudioPhotoMini • 2026",
+    },
+    {
+      nama: "Midnight Black (3 Pose)",
+      p: 3,
+      bg: "#111827",
+      tc: "#F9FAFB",
+      txt: "NF.StudioPhotoMini",
+    },
+    {
+      nama: "Red Velvet (4 Pose)",
+      p: 4,
+      bg: "#B91C1C",
+      tc: "#FEF2F2",
+      txt: "NF.StudioPhotoMini",
+    },
+    {
+      nama: "Soft Cream (4 Pose)",
+      p: 4,
+      bg: "#FEF3C7",
+      tc: "#78350F",
+      txt: "NF.StudioPhotoMini",
+    },
+  ];
 
-      let packageMode = "reguler";
-      let poses = 3,
-        photos = [],
-        frameImg = null,
-        mir = true,
-        busy = false;
-      let retakeIndex = -1,
-        lastVidBlob = null,
-        latestStripCanvas = null;
-      let poseClips = [];
-      let stream = null,
-        rec = null,
-        chunks = [],
-        mime = "video/mp4";
-      let db = null;
-      const vid = document.getElementById("vid"),
-        cnt = document.getElementById("cnt"),
-        cap = document.getElementById("cap");
+  let packageMode = "reguler";
+  let poses = 3,
+    photos = [],
+    frameImg = null,
+    mir = true,
+    busy = false;
+  let retakeIndex = -1,
+    lastVidBlob = null,
+    latestStripCanvas = null;
+  let poseClips = [];
+  let stream = null,
+    rec = null,
+    chunks = [],
+    mime = "video/mp4";
+  let db = null;
+  const vid = document.getElementById("vid"),
+    cnt = document.getElementById("cnt"),
+    cap = document.getElementById("cap");
 
-      const reqDB = indexedDB.open("PhotoboxDB", 2);
-      reqDB.onupgradeneeded = (e) => {
-        const database = e.target.result;
-        if (!database.objectStoreNames.contains("sesi")) {
-          database.createObjectStore("sesi", {
-            keyPath: "id",
-            autoIncrement: true,
-          });
-        }
-      };
-      reqDB.onsuccess = (e) => {
-        db = e.target.result;
-        updateCount();
-      };
-
-      function setPackage(mode) {
-        packageMode = mode;
-        document
-          .getElementById("pkgReg")
-          .classList.toggle("sel", mode === "reguler");
-        document
-          .getElementById("pkgVir")
-          .classList.toggle("sel", mode === "viral");
-        document.getElementById("pkgBadge").innerText =
-          mode === "viral"
-            ? "Paket Aktif: Viral BTS (Strip + Polos + Video BTS + QR)"
-            : "Paket Aktif: Reguler (Foto Strip + Foto Polos)";
-      }
-
-      function go(id) {
-        document
-          .querySelectorAll(".scr")
-          .forEach((e) => e.classList.remove("on"));
-        document.getElementById(id).classList.add("on");
-      }
-
-      function makeDummy(b) {
-        const c = document.createElement("canvas");
-        c.width = 600;
-        c.height = 1800;
-        const x = c.getContext("2d");
-        x.fillStyle = b.bg;
-        x.fillRect(0, 0, 600, 1800);
-        const h = (1540 - 25 * (b.p - 1)) / b.p;
-        for (let i = 0; i < b.p; i++)
-          x.clearRect(35, 35 + i * (h + 25), 530, h);
-        x.fillStyle = b.tc;
-        x.font = "bold 24px sans-serif";
-        x.textAlign = "center";
-        x.fillText(b.txt, 300, 1730);
-        return c.toDataURL("image/png");
-      }
-
-      function initGallery() {
-        const g = document.getElementById("gal");
-        BINGKAI.forEach((b, i) => {
-          const src = b.file || makeDummy(b);
-          const d = document.createElement("div");
-          d.className = "card" + (i === 0 ? " sel" : "");
-          d.innerHTML = `<img src="${src}"><b>${b.nama}</b>`;
-          d.onclick = () => selFrame(b, src, d);
-          g.appendChild(d);
-          if (i === 0) selFrame(b, src, d);
+  try {
+    const reqDB = indexedDB.open("PhotoboxDB", 2);
+    reqDB.onupgradeneeded = (e) => {
+      const database = e.target.result;
+      if (!database.objectStoreNames.contains("sesi")) {
+        database.createObjectStore("sesi", {
+          keyPath: "id",
+          autoIncrement: true,
         });
       }
+    };
+    reqDB.onsuccess = (e) => {
+      db = e.target.result;
+      updateCount();
+    };
+  } catch (err) {
+    console.warn("IndexedDB tidak tersedia:", err);
+  }
 
-      function selFrame(b, src, el) {
-        poses = b.p;
-        document.getElementById("lbl").innerText = `Terpilih: ${b.nama}`;
-        document
-          .querySelectorAll(".card")
-          .forEach((c) => c.classList.remove("sel"));
-        if (el) el.classList.add("sel");
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.onload = () => (frameImg = img);
-        img.src = src;
-      }
+  function setPackage(mode) {
+    packageMode = mode;
+    document
+      .getElementById("pkgReg")
+      .classList.toggle("sel", mode === "reguler");
+    document
+      .getElementById("pkgVir")
+      .classList.toggle("sel", mode === "viral");
+    document.getElementById("pkgBadge").innerText =
+      mode === "viral"
+        ? "Paket Aktif: Viral BTS (Strip + Polos + Video BTS + QR)"
+        : "Paket Aktif: Reguler (Foto Strip + Foto Polos)";
+  }
 
-      function upFrame(e) {
-        const f = e.target.files[0];
-        if (!f) return;
-        document
-          .querySelectorAll(".card")
-          .forEach((c) => c.classList.remove("sel"));
-        document.getElementById("lbl").innerText =
-          `Kustom: ${f.name} (${poses} Pose)`;
-        const r = new FileReader();
-        r.onload = (ev) => {
-          const img = new Image();
-          img.onload = () => (frameImg = img);
-          img.src = ev.target.result;
-        };
-        r.readAsDataURL(f);
-      }
+  function go(id) {
+    document
+      .querySelectorAll(".scr")
+      .forEach((e) => e.classList.remove("on"));
+    document.getElementById(id).classList.add("on");
+  }
 
-      let facing = "user";
+  function makeDummy(b) {
+    const c = document.createElement("canvas");
+    c.width = 600;
+    c.height = 1800;
+    const x = c.getContext("2d");
+    x.fillStyle = b.bg;
+    x.fillRect(0, 0, 600, 1800);
+    const h = (1540 - 25 * (b.p - 1)) / b.p;
+    for (let i = 0; i < b.p; i++)
+      x.clearRect(35, 35 + i * (h + 25), 530, h);
+    x.fillStyle = b.tc;
+    x.font = "bold 24px sans-serif";
+    x.textAlign = "center";
+    x.fillText(b.txt, 300, 1730);
+    return c.toDataURL("image/png");
+  }
 
-      async function openCameraStream() {
-        if (stream) {
-          stream.getTracks().forEach((t) => t.stop());
-        }
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: {
-              facingMode: facing,
-              width: { ideal: 1280 },
-              height: { ideal: 720 },
-            },
-            audio: false,
-          });
-        } catch (e) {
-          const sim = document.createElement("canvas");
-          sim.width = 640;
-          sim.height = 480;
-          const sx = sim.getContext("2d");
-          let f = 0;
-          setInterval(() => {
-            f++;
-            sx.fillStyle = `hsl(${f % 360}, 60%, 40%)`;
-            sx.fillRect(0, 0, 640, 480);
-            sx.fillStyle = "#fff";
-            sx.font = "bold 28px sans-serif";
-            sx.textAlign = "center";
-            sx.fillText("SIMULASI KAMERA CPU", 320, 240);
-          }, 50);
-          stream = sim.captureStream(24);
-        }
-        vid.srcObject = stream;
-      }
+  function initGallery() {
+    const g = document.getElementById("gal");
+    BINGKAI.forEach((b, i) => {
+      const src = b.file || makeDummy(b);
+      const d = document.createElement("div");
+      d.className = "card" + (i === 0 ? " sel" : "");
+      d.innerHTML = `<img src="${src}"><b>${b.nama}</b>`;
+      d.onclick = () => selFrame(b, src, d);
+      g.appendChild(d);
+      if (i === 0) selFrame(b, src, d);
+    });
+  }
 
-      async function switchCam() {
-        if (busy) return;
-        facing = facing === "user" ? "environment" : "user";
-        mir = facing === "user";
-        vid.classList.toggle("flip", !mir);
-        await openCameraStream();
-      }
+  function selFrame(b, src, el) {
+    poses = b.p;
+    document.getElementById("lbl").innerText = `Terpilih: ${b.nama}`;
+    document
+      .querySelectorAll(".card")
+      .forEach((c) => c.classList.remove("sel"));
+    if (el) el.classList.add("sel");
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => (frameImg = img);
+    img.src = src;
+  }
 
-          async function startCam() {
-        retakeIndex = -1;
-        photos = [];
-        chunks = [];
-        rec = null;
-        lastVidBlob = null;
-        poseClips = [];
-        document.getElementById("btnBackFrame").style.visibility = "visible";
-        document.getElementById("btnResetCam").style.display = "inline-block";
-        document.getElementById("ses").innerText =
-          `Sesi ${poses} Pose (${packageMode === "viral" ? "Viral BTS" : "Reguler"})`;
-        cap.innerText = "Ambil Foto 1 (Klik / Remote)";
-        cap.disabled = false;
-        go("s3");
+  function upFrame(e) {
+    const f = e.target.files[0];
+    if (!f) return;
+    document
+      .querySelectorAll(".card")
+      .forEach((c) => c.classList.remove("sel"));
+    document.getElementById("lbl").innerText =
+      `Kustom: ${f.name} (${poses} Pose)`;
+    const r = new FileReader();
+    r.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => (frameImg = img);
+      img.src = ev.target.result;
+    };
+    r.readAsDataURL(f);
+  }
 
-        await openCameraStream();
-      }
+  let facing = "user";
 
+  async function openCameraStream() {
+    if (stream) {
+      stream.getTracks().forEach((t) => t.stop());
+    }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: facing,
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+        audio: false,
+      });
+    } catch (e) {
+      const sim = document.createElement("canvas");
+      sim.width = 640;
+      sim.height = 480;
+      const sx = sim.getContext("2d");
+      let f = 0;
+      setInterval(() => {
+        f++;
+        sx.fillStyle = `hsl(${f % 360}, 60%, 40%)`;
+        sx.fillRect(0, 0, 640, 480);
+        sx.fillStyle = "#fff";
+        sx.font = "bold 28px sans-serif";
+        sx.textAlign = "center";
+        sx.fillText("SIMULASI KAMERA CPU", 320, 240);
+      }, 50);
+      stream = sim.captureStream ? sim.captureStream(24) : null;
+    }
+    vid.srcObject = stream;
+    vid.setAttribute("playsinline", "true");
+    vid.muted = true;
+    await vid.play().catch(() => {});
+  }
 
-      async function retakePose(idx) {
-        retakeIndex = idx;
-        document.getElementById("btnBackFrame").style.visibility = "hidden";
-        document.getElementById("btnResetCam").style.display = "none";
-        document.getElementById("ses").innerText = `Retake Foto ke-${idx + 1}`;
-        cap.innerText = `Ambil Ulang Foto ${idx + 1} (Klik / Remote)`;
-        cap.disabled = false;
-        go("s3");
-        await openCameraStream();
-      }
+  async function switchCam() {
+    if (busy) return;
+    facing = facing === "user" ? "environment" : "user";
+    mir = facing === "user";
+    vid.classList.toggle("flip", !mir);
+    await openCameraStream();
+  }
 
-      function stopCam() {
-        if (stream) {
-          stream.getTracks().forEach((t) => t.stop());
-          stream = null;
-        }
-        document.getElementById("rec").style.display = "none";
-      }
+  async function startCam() {
+    retakeIndex = -1;
+    photos = [];
+    chunks = [];
+    rec = null;
+    lastVidBlob = null;
+    poseClips = [];
+    document.getElementById("btnBackFrame").style.visibility = "visible";
+    document.getElementById("btnResetCam").style.display = "inline-block";
+    document.getElementById("ses").innerText =
+      `Sesi ${poses} Pose (${packageMode === "viral" ? "Viral BTS" : "Reguler"})`;
+    cap.innerText = "Ambil Foto 1 (Klik / Remote)";
+    cap.disabled = false;
+    go("s3");
 
-      function resetCam() {
-        if (rec && rec.state !== "inactive") {
-          rec.onstop = null;
-          rec.stop();
-        }
-        stopCam();
-        startCam();
-      }
+    await openCameraStream();
+  }
 
-            function snap() {
-        if (busy || (retakeIndex === -1 && photos.length >= poses)) return;
-        busy = true;
-        cap.disabled = true;
+  async function retakePose(idx) {
+    retakeIndex = idx;
+    document.getElementById("btnBackFrame").style.visibility = "hidden";
+    document.getElementById("btnResetCam").style.display = "none";
+    document.getElementById("ses").innerText = `Retake Foto ke-${idx + 1}`;
+    cap.innerText = `Ambil Ulang Foto ${idx + 1} (Klik / Remote)`;
+    cap.disabled = false;
+    go("s3");
+    await openCameraStream();
+  }
 
-        if (packageMode === "viral") {
-          chunks = [];
-          mime = MediaRecorder.isTypeSupported("video/mp4")
-            ? "video/mp4"
-            : "video/webm";
-          rec = new MediaRecorder(stream, { mimeType: mime });
-          rec.ondataavailable = (e) => {
-            if (e.data.size > 0) chunks.push(e.data);
-          };
-          rec.start();
-          document.getElementById("rec").style.display = "block";
-        }
+  function stopCam() {
+    if (stream) {
+      stream.getTracks().forEach((t) => t.stop());
+      stream = null;
+    }
+    document.getElementById("rec").style.display = "none";
+  }
 
-        let n = 3;
-        cnt.innerText = n;
-        const t = setInterval(() => {
-          n--;
-          if (n > 0) cnt.innerText = n;
-          else {
-            clearInterval(t);
-            cnt.innerText = "";
-            takeShot();
-          }
-        }, 1000);
-      }
+  function resetCam() {
+    if (rec && rec.state !== "inactive") {
+      rec.onstop = null;
+      rec.stop();
+    }
+    stopCam();
+    startCam();
+  }
 
+  function snap() {
+    if (busy || (retakeIndex === -1 && photos.length >= poses)) return;
+    busy = true;
+    cap.disabled = true;
 
-     async function takeShot() {
-        const flash = document.createElement("div");
-        flash.style.cssText =
-          "position:fixed;inset:0;background:#fff;z-index:9999;pointer-events:none;transition:opacity .25s";
-        document.body.appendChild(flash);
-        setTimeout(() => {
-          flash.style.opacity = "0";
-          setTimeout(() => flash.remove(), 250);
-        }, 60);
-
-        const c = document.createElement("canvas");
-        c.width = vid.videoWidth;
-        c.height = vid.videoHeight;
-        const x = c.getContext("2d");
-        if (mir) {
-          x.translate(c.width, 0);
-          x.scale(-1, 1);
-        }
-        x.drawImage(vid, 0, 0, c.width, c.height);
-        busy = false;
-
-               const clip = packageMode === "viral" ? await stopPoseClip() : null;
-
-        if (retakeIndex !== -1) {
-          photos[retakeIndex] = c;
-          if (clip) poseClips[retakeIndex] = clip;
-          retakeIndex = -1;
-          stopCam();
-          const rebuilt =
-            packageMode === "viral"
-              ? await buildAnimatedStripVideo(poseClips)
-              : null;
-          renderReviewPreview(rebuilt || lastVidBlob);
-          return;
-        }
-
-        if (clip) poseClips[photos.length] = clip;
-        photos.push(c);
-
-        if (photos.length < poses) {
-          cap.disabled = false;
-          cap.innerText = `Ambil Foto ${photos.length + 1} (Klik / Remote)`;
-        } else {
-          stopCam();
-          const liveStripBlob =
-            packageMode === "viral"
-              ? await buildAnimatedStripVideo(poseClips)
-              : null;
-          renderReviewPreview(liveStripBlob);
-        }
-      }
-
-          function stopPoseClip() {
-        return new Promise((resolve) => {
-          if (!rec || rec.state === "inactive") return resolve(null);
-          rec.onstop = () => {
-            document.getElementById("rec").style.display = "none";
-            resolve(chunks.length ? new Blob(chunks, { type: mime }) : null);
-          };
-          rec.stop();
-        });
-      }
-
-      async function buildAnimatedStripVideo(clips, durationMs = 3000) {
-        const list = (clips || []).filter(Boolean);
-        if (!list.length) return null;
-
-        const scale = 0.6;
-        const W = 600 * scale;
-        const H = 1800 * scale;
-        const slotH = ((1540 - 25 * (poses - 1)) / poses) * scale;
-
-        const canvas = document.createElement("canvas");
-        canvas.width = W;
-        canvas.height = H;
-        const ctx = canvas.getContext("2d");
-
-        const urls = list.map((b) => URL.createObjectURL(b));
-        const videos = await Promise.all(
-          urls.map(
-            (src) =>
-              new Promise((resolve) => {
-                const v = document.createElement("video");
-                v.src = src;
-                v.muted = true;
-                v.loop = true;
-                v.playsInline = true;
-                v.onloadeddata = () => resolve(v);
-                v.onerror = () => resolve(null);
-              }),
-          ),
-        );
-
-        const validVideos = videos.filter(Boolean);
-        if (!validVideos.length) {
-          urls.forEach((u) => URL.revokeObjectURL(u));
-          return null;
-        }
-
-        await Promise.all(validVideos.map((v) => v.play().catch(() => {})));
-
-        const recMime = MediaRecorder.isTypeSupported("video/mp4")
+    if (packageMode === "viral" && stream && typeof MediaRecorder !== "undefined") {
+      chunks = [];
+      try {
+        mime = MediaRecorder.isTypeSupported("video/mp4")
           ? "video/mp4"
           : "video/webm";
-        const outChunks = [];
-        const outStream = canvas.captureStream(24);
-        const outRec = new MediaRecorder(outStream, {
-          mimeType: recMime,
-          videoBitsPerSecond: 1_500_000,
-        });
-        outRec.ondataavailable = (e) => {
-          if (e.data.size > 0) outChunks.push(e.data);
+        rec = new MediaRecorder(stream, { mimeType: mime });
+      } catch (err) {
+        try {
+          rec = new MediaRecorder(stream);
+          mime = rec.mimeType || "video/mp4";
+        } catch (e2) {
+          rec = null;
+        }
+      }
+      if (rec) {
+        rec.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
         };
+        rec.start();
+        document.getElementById("rec").style.display = "block";
+      }
+    }
 
-        let rafId = 0;
-        function drawFrame() {
-          ctx.fillStyle = "#fff";
-          ctx.fillRect(0, 0, W, H);
+    let n = 3;
+    cnt.innerText = n;
+    const t = setInterval(() => {
+      n--;
+      if (n > 0) cnt.innerText = n;
+      else {
+        clearInterval(t);
+        cnt.innerText = "";
+        takeShot();
+      }
+    }, 1000);
+  }
 
-          validVideos.forEach((v, i) => {
-            const y = 35 * scale + i * (slotH + 25 * scale);
-            const x = 35 * scale;
-            const w = 530 * scale;
-            const vr = (v.videoWidth || 4) / (v.videoHeight || 3);
-            const br = w / slotH;
-            let sx = 0,
-              sy = 0,
-              sw = v.videoWidth,
-              sh = v.videoHeight;
-            if (vr > br) {
-              sw = v.videoHeight * br;
-              sx = (v.videoWidth - sw) / 2;
-            } else {
-              sh = v.videoWidth / br;
-              sy = (v.videoHeight - sh) / 2;
-            }
+  async function takeShot() {
+    const flash = document.createElement("div");
+    flash.style.cssText =
+      "position:fixed;inset:0;background:#fff;z-index:9999;pointer-events:none;transition:opacity .25s";
+    document.body.appendChild(flash);
+    setTimeout(() => {
+      flash.style.opacity = "0";
+      setTimeout(() => flash.remove(), 250);
+    }, 60);
 
-            ctx.save();
-            if (mir) {
-              ctx.translate(x + w, y);
-              ctx.scale(-1, 1);
-              ctx.drawImage(v, sx, sy, sw, sh, 0, 0, w, slotH);
-            } else {
-              ctx.drawImage(v, sx, sy, sw, sh, x, y, w, slotH);
-            }
-            ctx.restore();
-          });
+    const c = document.createElement("canvas");
+    c.width = vid.videoWidth || 1280;
+    c.height = vid.videoHeight || 720;
+    const x = c.getContext("2d");
+    if (mir) {
+      x.translate(c.width, 0);
+      x.scale(-1, 1);
+    }
+    x.drawImage(vid, 0, 0, c.width, c.height);
+    busy = false;
 
-          if (frameImg) ctx.drawImage(frameImg, 0, 0, W, H);
-          rafId = requestAnimationFrame(drawFrame);
-        }
+    const clip = packageMode === "viral" ? await stopPoseClip() : null;
 
-        return await new Promise((resolve) => {
-          outRec.onstop = () => {
-            cancelAnimationFrame(rafId);
-            validVideos.forEach((v) => v.pause());
-            urls.forEach((u) => URL.revokeObjectURL(u));
-            resolve(
-              outChunks.length ? new Blob(outChunks, { type: recMime }) : null,
-            );
-          };
-          outRec.start();
-          drawFrame();
-          setTimeout(() => outRec.stop(), durationMs);
+    if (retakeIndex !== -1) {
+      photos[retakeIndex] = c;
+      if (clip) poseClips[retakeIndex] = clip;
+      retakeIndex = -1;
+      stopCam();
+      const rebuilt =
+        packageMode === "viral"
+          ? await buildAnimatedStripVideo(poseClips)
+          : null;
+      renderReviewPreview(rebuilt || lastVidBlob);
+      return;
+    }
+
+    if (clip) poseClips[photos.length] = clip;
+    photos.push(c);
+
+    if (photos.length < poses) {
+      cap.disabled = false;
+      cap.innerText = `Ambil Foto ${photos.length + 1} (Klik / Remote)`;
+    } else {
+      stopCam();
+      const liveStripBlob =
+        packageMode === "viral"
+          ? await buildAnimatedStripVideo(poseClips)
+          : null;
+      renderReviewPreview(liveStripBlob);
+    }
+  }
+
+  function stopPoseClip() {
+    return new Promise((resolve) => {
+      if (!rec || rec.state === "inactive") return resolve(null);
+      const fallbackTimer = setTimeout(() => {
+        document.getElementById("rec").style.display = "none";
+        resolve(chunks.length ? new Blob(chunks, { type: mime }) : null);
+      }, 1500);
+
+      rec.onstop = () => {
+        clearTimeout(fallbackTimer);
+        document.getElementById("rec").style.display = "none";
+        resolve(chunks.length ? new Blob(chunks, { type: mime }) : null);
+      };
+      try {
+        rec.stop();
+      } catch (e) {
+        clearTimeout(fallbackTimer);
+        resolve(null);
+      }
+    });
+  }
+
+   async function buildAnimatedStripVideo(clips, durationMs = 3000) {
+    try {
+      const list = (clips || []).filter(Boolean);
+      if (!list.length) return null;
+
+      const canvas = document.createElement("canvas");
+      if (typeof canvas.captureStream !== "function") {
+        return list[list.length - 1];
+      }
+
+      const scale = 0.6;
+      const W = 600 * scale;
+      const H = 1800 * scale;
+      const slotH = ((1540 - 25 * (poses - 1)) / poses) * scale;
+
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+
+      const urls = list.map((b) => URL.createObjectURL(b));
+      const videos = await Promise.all(
+        urls.map(
+          (src) =>
+            new Promise((resolve) => {
+              const v = document.createElement("video");
+              v.src = src;
+              v.muted = true;
+              v.loop = true;
+              v.playsInline = true;
+              const timer = setTimeout(() => resolve(null), 2000);
+              v.onloadeddata = () => {
+                clearTimeout(timer);
+                resolve(v);
+              };
+              v.onerror = () => {
+                clearTimeout(timer);
+                resolve(null);
+              };
+              v.load();
+            }),
+        ),
+      );
+
+      const validVideos = videos.filter(Boolean);
+      if (!validVideos.length) {
+        urls.forEach((u) => URL.revokeObjectURL(u));
+        return list[list.length - 1];
+      }
+
+      await Promise.all(validVideos.map((v) => v.play().catch(() => {})));
+
+      const recMime = MediaRecorder.isTypeSupported("video/mp4")
+        ? "video/mp4"
+        : "video/webm";
+      const outChunks = [];
+      const outStream = canvas.captureStream(24);
+      const outRec = new MediaRecorder(outStream, {
+        mimeType: recMime,
+        videoBitsPerSecond: 1500000,
+      });
+      outRec.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) outChunks.push(e.data);
+      };
+
+      let rafId = 0;
+      function drawFrame() {
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, W, H);
+
+        validVideos.forEach((v, i) => {
+          const y = 35 * scale + i * (slotH + 25 * scale);
+          const x = 35 * scale;
+          const w = 530 * scale;
+          const vr = (v.videoWidth || 4) / (v.videoHeight || 3);
+          const br = w / slotH;
+          let sx = 0,
+            sy = 0,
+            sw = v.videoWidth || 640,
+            sh = v.videoHeight || 480;
+          if (vr > br) {
+            sw = sh * br;
+            sx = ((v.videoWidth || 640) - sw) / 2;
+          } else {
+            sh = sw / br;
+            sy = ((v.videoHeight || 480) - sh) / 2;
+          }
+
+          ctx.save();
+          if (mir) {
+            ctx.translate(x + w, y);
+            ctx.scale(-1, 1);
+            ctx.drawImage(v, sx, sy, sw, sh, 0, 0, w, slotH);
+          } else {
+            ctx.drawImage(v, sx, sy, sw, sh, x, y, w, slotH);
+          }
+          ctx.restore();
         });
+
+        if (frameImg) ctx.drawImage(frameImg, 0, 0, W, H);
+        rafId = requestAnimationFrame(drawFrame);
       }
 
+      return await new Promise((resolve) => {
+        outRec.onstop = () => {
+          cancelAnimationFrame(rafId);
+          validVideos.forEach((v) => v.pause());
+          urls.forEach((u) => URL.revokeObjectURL(u));
+          resolve(
+            outChunks.length
+              ? new Blob(outChunks, { type: recMime })
+              : list[list.length - 1],
+          );
+        };
+        outRec.start();
+        drawFrame();
+        setTimeout(() => {
+          if (outRec.state !== "inactive") outRec.stop();
+        }, durationMs);
+      });
+    } catch (err) {
+      console.warn("Safari fallback video BTS:", err);
+      return clips[clips.length - 1] || null;
+    }
+  }
 
+  function drawImageCover(ctx, img, x, y, w, h) {
+    const imgRatio = (img.width || 1280) / (img.height || 720);
+    const boxRatio = w / h;
+    let sx = 0,
+      sy = 0,
+      sw = img.width || 1280,
+      sh = img.height || 720;
+    if (imgRatio > boxRatio) {
+      sw = sh * boxRatio;
+      sx = ((img.width || 1280) - sw) / 2;
+    } else {
+      sh = sw / boxRatio;
+      sy = ((img.height || 720) - sh) / 2;
+    }
+    ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+  }
 
-      
+  function renderReviewPreview(vidBlob) {
+    lastVidBlob = vidBlob;
 
-           function drawImageCover(ctx, img, x, y, w, h) {
-        const imgRatio = img.width / img.height;
-        const boxRatio = w / h;
-        let sx = 0,
-          sy = 0,
-          sw = img.width,
-          sh = img.height;
-        if (imgRatio > boxRatio) {
-          sw = img.height * boxRatio;
-          sx = (img.width - sw) / 2;
-        } else {
-          sh = img.width / boxRatio;
-          sy = (img.height - sh) / 2;
-        }
-        ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
-      }
+    const strip = document.createElement("canvas");
+    strip.width = 600;
+    strip.height = 1800;
+    const sx = strip.getContext("2d");
+    sx.fillStyle = "#fff";
+    sx.fillRect(0, 0, 600, 1800);
+    if ("filter" in sx) {
+      sx.filter = "contrast(1.06) brightness(1.03) saturate(1.08)";
+    }
+    const h = (1540 - 25 * (poses - 1)) / poses;
+    photos.forEach((p, i) =>
+      drawImageCover(sx, p, 35, 35 + i * (h + 25), 530, h),
+    );
+    if ("filter" in sx) {
+      sx.filter = "none";
+    }
+    if (frameImg) sx.drawImage(frameImg, 0, 0, 600, 1800);
+    latestStripCanvas = strip;
 
-      function renderReviewPreview(vidBlob) {
-        lastVidBlob = vidBlob;
+    const c = document.getElementById("cvs");
+    c.width = 1200;
+    c.height = 1800;
+    const x = c.getContext("2d");
+    x.drawImage(strip, 0, 0, 600, 1800);
+    x.drawImage(strip, 600, 0, 600, 1800);
+    x.strokeStyle = "rgba(150,150,150,0.5)";
+    x.lineWidth = 2;
+    x.setLineDash([12, 12]);
+    x.beginPath();
+    x.moveTo(600, 0);
+    x.lineTo(600, 1800);
+    x.stroke();
 
-        const strip = document.createElement("canvas");
-        strip.width = 600;
-        strip.height = 1800;
-        const sx = strip.getContext("2d");
-        sx.fillStyle = "#fff";
-        sx.fillRect(0, 0, 600, 1800);
-        sx.filter = "contrast(1.06) brightness(1.03) saturate(1.08)";
-        const h = (1540 - 25 * (poses - 1)) / poses;
-        photos.forEach((p, i) =>
-          drawImageCover(sx, p, 35, 35 + i * (h + 25), 530, h),
-        );
-        sx.filter = "none";
-        if (frameImg) sx.drawImage(frameImg, 0, 0, 600, 1800);
-        latestStripCanvas = strip;
+    document.getElementById("out").src = c.toDataURL("image/jpeg", 0.92);
+    document.getElementById("resTitle").innerText = "Review Hasil Foto";
+    document.getElementById("resSub").innerText =
+      "Klik Ulang # jika ada pose yang ingin difoto ulang";
+    document.getElementById("reviewControls").style.display = "block";
+    document.getElementById("finalControls").style.display = "none";
 
-        const c = document.getElementById("cvs");
-        c.width = 1200;
-        c.height = 1800;
-        const x = c.getContext("2d");
-        x.drawImage(strip, 0, 0, 600, 1800);
-        x.drawImage(strip, 600, 0, 600, 1800);
-        x.strokeStyle = "rgba(150,150,150,0.5)";
-        x.lineWidth = 2;
-        x.setLineDash([12, 12]);
-        x.beginPath();
-        x.moveTo(600, 0);
-        x.lineTo(600, 1800);
-        x.stroke();
+    const rBar = document.getElementById("retakeBar");
+    rBar.innerHTML = photos
+      .map(
+        (p, idx) => `
+      <button class="retake-btn" onclick="retakePose(${idx})">
+        <img src="${p.toDataURL("image/jpeg", 0.5)}" style="width:48px;height:36px;object-fit:cover;border-radius:4px">
+        <span>🔄 Ulang #${idx + 1}</span>
+      </button>
+    `,
+      )
+      .join("");
 
-        document.getElementById("out").src = c.toDataURL("image/jpeg", 0.92);
-        document.getElementById("resTitle").innerText = "Review Hasil Foto";
-        document.getElementById("resSub").innerText =
-          "Klik Ulang # jika ada pose yang ingin difoto ulang";
-        document.getElementById("reviewControls").style.display = "block";
-        document.getElementById("finalControls").style.display = "none";
+    go("s4");
+  }
 
-        const rBar = document.getElementById("retakeBar");
-        rBar.innerHTML = photos
-          .map(
-            (p, idx) => `
-          <button class="retake-btn" onclick="retakePose(${idx})">
-            <img src="${p.toDataURL("image/jpeg", 0.5)}" style="width:48px;height:36px;object-fit:cover;border-radius:4px">
-            <span>🔄 Ulang #${idx + 1}</span>
-          </button>
-        `,
-          )
-          .join("");
-
-        go("s4");
-      }
-
-      function downloadAllRawPhotos() {
-        photos.forEach((pCanvas, idx) => {
-          setTimeout(() => {
+  function downloadAllRawPhotos() {
+    photos.forEach((pCanvas, idx) => {
+      setTimeout(() => {
+        pCanvas.toBlob(
+          (blob) => {
+            if (!blob) return;
+            const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.download = `Foto_Polos_${idx + 1}_${Date.now()}.jpg`;
-            a.href = pCanvas.toDataURL("image/jpeg", 0.92);
+            a.href = url;
+            document.body.appendChild(a);
             a.click();
-          }, idx * 350);
-        });
-      }
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+          },
+          "image/jpeg",
+          0.92,
+        );
+      }, idx * 450);
+    });
+  }
 
-      async function confirmFinalResult() {
-        document.getElementById("resTitle").innerText = "Siap Cetak & Unduh";
-        document.getElementById("resSub").innerText =
-          "Format 4R Dobel (Siap Gunting Jadi 2 Strip)";
-        document.getElementById("reviewControls").style.display = "none";
-        document.getElementById("finalControls").style.display = "block";
+  async function confirmFinalResult() {
+    document.getElementById("resTitle").innerText = "Siap Cetak & Unduh";
+    document.getElementById("resSub").innerText =
+      "Format 4R Dobel (Siap Gunting Jadi 2 Strip)";
+    document.getElementById("reviewControls").style.display = "none";
+    document.getElementById("finalControls").style.display = "block";
 
-        const qr = document.getElementById("qr"),
-          qrs = document.getElementById("qrs"),
-          qrc = document.getElementById("qrc");
-        qrc.innerHTML = "";
+    const qr = document.getElementById("qr"),
+      qrs = document.getElementById("qrs"),
+      qrc = document.getElementById("qrc");
+    qrc.innerHTML = "";
 
-        if (packageMode === "reguler") {
-          qr.style.display = "none";
+    if (packageMode === "reguler") {
+      qr.style.display = "none";
+      return;
+    }
+
+    qr.style.display = "block";
+    qrs.innerText = "Menyiapkan Photo Strip, Video BTS & Foto Polos...";
+
+    const rawBlobs = await Promise.all(
+      photos.map(
+        (p) => new Promise((res) => p.toBlob(res, "image/jpeg", 0.88)),
+      ),
+    );
+
+    latestStripCanvas.toBlob(
+      async (imgBlob) => {
+        if (!navigator.onLine) {
+          const nama =
+            prompt(
+              "Mode Offline (Paket Viral): Masukkan Nama / No. WA Pelanggan:",
+              "Pelanggan " +
+                new Date().toLocaleTimeString("id-ID", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                }),
+            ) || "Pelanggan";
+          saveToDB(nama, imgBlob, lastVidBlob, rawBlobs, null);
+          qrs.innerText = `Tersimpan di Antrean Offline (${nama}). Nyalakan Wi-Fi saat istirahat untuk upload & kirim WA!`;
           return;
         }
 
-        qr.style.display = "block";
-        qrs.innerText = "Menyiapkan Photo Strip, Video BTS & Foto Polos...";
-
-        const rawBlobs = await Promise.all(
-          photos.map(
-            (p) => new Promise((res) => p.toBlob(res, "image/jpeg", 0.88)),
-          ),
-        );
-
-        latestStripCanvas.toBlob(
-          async (imgBlob) => {
-            if (!navigator.onLine) {
-              const nama =
-                prompt(
-                  "Mode Offline (Paket Viral): Masukkan Nama / No. WA Pelanggan:",
-                  "Pelanggan " +
-                    new Date().toLocaleTimeString("id-ID", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    }),
-                ) || "Pelanggan";
-              saveToDB(nama, imgBlob, lastVidBlob, rawBlobs, null);
-              qrs.innerText = `Tersimpan di Antrean Offline (${nama}). Nyalakan Wi-Fi saat istirahat untuk upload & kirim WA!`;
-              return;
-            }
-
-            qrs.innerText = "Mengunggah Strip, Video BTS & Foto Polos ke QR...";
-            const url = await uploadPair(imgBlob, lastVidBlob, rawBlobs);
-            if (url) {
-              new QRCode(qrc, { text: url, width: 220, height: 220 });
-              qrs.innerText =
-                "Scan QR di atas untuk unduh Photo Strip, Video BTS & Foto Polos!";
-              saveToDB(
-                "Viral Online " +
-                  new Date().toLocaleTimeString("id-ID", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  }),
-                imgBlob,
-                lastVidBlob,
-                rawBlobs,
-                url,
-              );
-            } else {
-              saveToDB(
-                "Gagal Upload " +
-                  new Date().toLocaleTimeString("id-ID", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  }),
-                imgBlob,
-                lastVidBlob,
-                rawBlobs,
-                null,
-              );
-              qrs.innerText =
-                "Gagal upload (tersimpan di Antrean untuk dicoba lagi nanti).";
-            }
-          },
-          "image/jpeg",
-          0.9,
-        );
-      }
-
-           async function uploadSingleFile(blob, endpoint) {
-        if (!blob) return null;
-        const fd = new FormData();
-        fd.append("file", blob);
-        fd.append("upload_preset", UPLOAD_PRESET);
-
-        const apiHost = "api." + "cloudinary.com";
-        const apiVer = "/v1" + "_1/";
-        const uploadUrl =
-          "https://" + apiHost + apiVer + CLOUD_NAME + "/" + endpoint + "/upload";
-
-        const res = await fetch(uploadUrl, {
-          method: "POST",
-          body: fd,
-        });
-        const json = await res.json();
-        if (!res.ok) {
-          console.error("Cloudinary error:", json);
-          return null;
-        }
-        return json.secure_url || null;
-      }
-
-
-      async function uploadPair(imgBlob, vidBlob, rawBlobs = []) {
-        try {
-          const [stripUrl, vidUrl, ...rawUrls] = await Promise.all([
-            uploadSingleFile(imgBlob, "image"),
-            vidBlob
-              ? uploadSingleFile(vidBlob, "video")
-              : Promise.resolve(null),
-            ...rawBlobs.map((b) => uploadSingleFile(b, "image")),
-          ]);
-          if (!stripUrl) return null;
-          const validRaw = rawUrls.filter(Boolean).join(",");
-          const base = window.location.href.substring(
-            0,
-            window.location.href.lastIndexOf("/"),
+        qrs.innerText = "Mengunggah Strip, Video BTS & Foto Polos ke QR...";
+        const url = await uploadPair(imgBlob, lastVidBlob, rawBlobs);
+        if (url) {
+          new QRCode(qrc, { text: url, width: 220, height: 220 });
+          qrs.innerText =
+            "Scan QR di atas untuk unduh Photo Strip, Video BTS & Foto Polos!";
+          saveToDB(
+            "Viral Online " +
+              new Date().toLocaleTimeString("id-ID", {
+                hour: "2-digit",
+                minute: "2-digit",
+              }),
+            imgBlob,
+            lastVidBlob,
+            rawBlobs,
+            url,
           );
-          return `${base}/galeri.html?img=${encodeURIComponent(stripUrl)}&vid=${encodeURIComponent(vidUrl || "")}&raw=${encodeURIComponent(validRaw)}`;
-        } catch (e) {
-          console.error("uploadPair error:", e);
-          return null;
+        } else {
+          saveToDB(
+            "Gagal Upload " +
+              new Date().toLocaleTimeString("id-ID", {
+                hour: "2-digit",
+                minute: "2-digit",
+              }),
+            imgBlob,
+            lastVidBlob,
+            rawBlobs,
+            null,
+          );
+          qrs.innerText =
+            "Gagal upload (tersimpan di Antrean untuk dicoba lagi nanti).";
         }
-      }
+      },
+      "image/jpeg",
+      0.9,
+    );
+  }
 
-      function saveToDB(nama, imgBlob, vidBlob, rawBlobs, url) {
-        if (!db) return;
+  async function uploadSingleFile(blob, endpoint) {
+    if (!blob) return null;
+    const fd = new FormData();
+    const fileName = endpoint === "video" ? "bts.mp4" : "photo.jpg";
+    fd.append("file", blob, fileName);
+    fd.append("upload_preset", UPLOAD_PRESET);
+
+    const apiHost = "api." + "cloudinary.com";
+    const apiVer = "/v1" + "_1/";
+    const uploadUrl =
+      "https://" + apiHost + apiVer + CLOUD_NAME + "/" + endpoint + "/upload";
+
+    const res = await fetch(uploadUrl, {
+      method: "POST",
+      body: fd,
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      console.error("Cloudinary error:", json);
+        return null;
+      }
+      return json.secure_url || null;
+    }
+
+    async function uploadPair(imgBlob, vidBlob, rawBlobs = []) {
+      try {
+        const [stripUrl, vidUrl, ...rawUrls] = await Promise.all([
+          uploadSingleFile(imgBlob, "image"),
+          vidBlob
+            ? uploadSingleFile(vidBlob, "video")
+            : Promise.resolve(null),
+          ...rawBlobs.map((b) => uploadSingleFile(b, "image")),
+        ]);
+        if (!stripUrl) return null;
+        const validRaw = rawUrls.filter(Boolean).join(",");
+        const base = window.location.href.substring(
+          0,
+          window.location.href.lastIndexOf("/"),
+        );
+        return `${base}/galeri.html?img=${encodeURIComponent(stripUrl)}&vid=${encodeURIComponent(vidUrl || "")}&raw=${encodeURIComponent(validRaw)}`;
+      } catch (e) {
+        console.error("uploadPair error:", e);
+        return null;
+      }
+    }
+
+    function saveToDB(nama, imgBlob, vidBlob, rawBlobs, url) {
+      if (!db) return;
+      try {
         const tx = db.transaction("sesi", "readwrite");
         tx.objectStore("sesi").add({
           nama,
@@ -1377,36 +1437,44 @@
           url,
         });
         tx.oncomplete = () => updateCount();
+      } catch (err) {
+        console.warn("Gagal simpan ke IndexedDB:", err);
       }
+    }
 
-      function updateCount() {
-        if (!db) return;
-        db
-          .transaction("sesi", "readonly")
-          .objectStore("sesi")
-          .getAll().onsuccess = (e) => {
-          document.getElementById("qCount").innerText = e.target.result.filter(
-            (x) => !x.url,
-          ).length;
-        };
+    function updateCount() {
+      if (!db) return;
+      db
+        .transaction("sesi", "readonly")
+        .objectStore("sesi")
+        .getAll().onsuccess = (e) => {
+        document.getElementById("qCount").innerText = e.target.result.filter(
+          (x) => !x.url,
+        ).length;
+      };
+    }
+
+    function openQueue() {
+      document.getElementById("modalQ").style.display = "block";
+      const list = document.getElementById("qList");
+      if (!db) {
+        list.innerHTML =
+          "<p style='color:#94a3b8;text-align:center'>Penyimpanan lokal tidak tersedia di browser ini.</p>";
+        return;
       }
-
-      function openQueue() {
-        document.getElementById("modalQ").style.display = "block";
-        const list = document.getElementById("qList");
-        db
-          .transaction("sesi", "readonly")
-          .objectStore("sesi")
-          .getAll().onsuccess = (e) => {
-          const arr = e.target.result.reverse();
-          if (!arr.length) {
-            list.innerHTML =
-              "<p style='color:#94a3b8;text-align:center'>Antrean kosong.</p>";
-            return;
-          }
-          list.innerHTML = arr
-            .map(
-              (it) => `
+      db
+        .transaction("sesi", "readonly")
+        .objectStore("sesi")
+        .getAll().onsuccess = (e) => {
+        const arr = e.target.result.reverse();
+        if (!arr.length) {
+          list.innerHTML =
+            "<p style='color:#94a3b8;text-align:center'>Antrean kosong.</p>";
+          return;
+        }
+        list.innerHTML = arr
+          .map(
+            (it) => `
           <div class="q-item">
             <div style="display:flex;justify-content:space-between">
               <b>${it.nama} <small style="color:#94a3b8">(${it.waktu})</small></b>
@@ -1425,74 +1493,87 @@
             </div>
           </div>
         `,
-            )
-            .join("");
-        };
+          )
+          .join("");
+      };
+    }
+
+    async function uploadAllQueue() {
+      if (!navigator.onLine) {
+        alert("Wi-Fi masih mati! Nyalakan internet dulu.");
+        return;
       }
-          async function uploadAllQueue() {
-        if (!navigator.onLine) {
-          alert("Wi-Fi masih mati! Nyalakan internet dulu.");
-          return;
+      const btn = document.getElementById("btnUpAll");
+      btn.disabled = true;
+      btn.innerText = "⏳ Mengunggah semua antrean...";
+      const items = await new Promise(
+        (r) =>
+          (db
+            .transaction("sesi", "readonly")
+            .objectStore("sesi")
+            .getAll().onsuccess = (e) => r(e.target.result)),
+      );
+      for (const it of items) {
+        if (it.url) continue;
+        const u = await uploadPair(it.imgBlob, it.vidBlob, it.rawBlobs || []);
+        if (u) {
+          it.url = u;
+          await new Promise((r) => {
+            const tx = db.transaction("sesi", "readwrite");
+            tx.objectStore("sesi").put(it);
+            tx.oncomplete = r;
+          });
         }
-        const btn = document.getElementById("btnUpAll");
-        btn.disabled = true;
-        btn.innerText = "⏳ Mengunggah semua antrean...";
-        const items = await new Promise(
-          (r) =>
-            (db
-              .transaction("sesi", "readonly")
-              .objectStore("sesi")
-              .getAll().onsuccess = (e) => r(e.target.result)),
-        );
-        for (const it of items) {
-          if (it.url) continue;
-          const u = await uploadPair(it.imgBlob, it.vidBlob, it.rawBlobs || []);
-          if (u) {
-            it.url = u;
-            await new Promise((r) => {
-              const tx = db.transaction("sesi", "readwrite");
-              tx.objectStore("sesi").put(it);
-              tx.oncomplete = r;
-            });
-          }
-        }
-        btn.disabled = false;
-        btn.innerText = "☁️ Upload Semua Sesi Offline ke Cloud";
+      }
+      btn.disabled = false;
+      btn.innerText = "☁️ Upload Semua Sesi Offline ke Cloud";
+      updateCount();
+      openQueue();
+    }
+
+    function delItem(id) {
+      const tx = db.transaction("sesi", "readwrite");
+      tx.objectStore("sesi").delete(id);
+      tx.oncomplete = () => {
         updateCount();
         openQueue();
+      };
+    }
+
+    function dl() {
+      const c = document.getElementById("cvs");
+      c.toBlob(
+        (blob) => {
+          if (!blob) return;
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.download = `Photobox_4R_${Date.now()}.jpg`;
+          a.href = url;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+        },
+        "image/jpeg",
+        0.92,
+      );
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (
+        document.getElementById("s3").classList.contains("on") &&
+        ["Enter", " ", "AudioVolumeUp", "AudioVolumeDown"].includes(e.key)
+      ) {
+        e.preventDefault();
+        snap();
       }
+    });
 
-      function delItem(id) {
-        const tx = db.transaction("sesi", "readwrite");
-        tx.objectStore("sesi").delete(id);
-        tx.oncomplete = () => {
-          updateCount();
-          openQueue();
-        };
-      }
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
 
-      function dl() {
-        const a = document.createElement("a");
-        a.download = `Photobox_4R_${Date.now()}.jpg`;
-        a.href = document.getElementById("out").src;
-        a.click();
-      }
-
-      window.addEventListener("keydown", (e) => {
-        if (
-          document.getElementById("s3").classList.contains("on") &&
-          ["Enter", " ", "AudioVolumeUp", "AudioVolumeDown"].includes(e.key)
-        ) {
-          e.preventDefault();
-          snap();
-        }
-      });
-
-      if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
-      }
-
-      initGallery();
-    </script>
+    initGallery();
+  </script>
   </body>
 </html>
