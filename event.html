@@ -662,6 +662,7 @@
     frameImg = null,
     mir = true,
     busy = false;
+   let poseClips = [];
   let stream = null,
     rec = null,
     chunks = [],
@@ -814,34 +815,11 @@
     await openEventStream();
   }
 
-  function initEventRecorder() {
-    rec = null;
-    chunks = [];
-    if (!stream || typeof MediaRecorder === "undefined") return;
-    try {
-      mime = MediaRecorder.isTypeSupported("video/mp4")
-        ? "video/mp4"
-        : "video/webm";
-      rec = new MediaRecorder(stream, { mimeType: mime });
-    } catch (err) {
-      try {
-        rec = new MediaRecorder(stream);
-        mime = rec.mimeType || "video/mp4";
-      } catch (e2) {
-        rec = null;
-      }
-    }
-    if (rec) {
-      rec.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) chunks.push(e.data);
-      };
-    }
-  }
-
   async function startCam() {
     photos = [];
     chunks = [];
     rec = null;
+    poseClips = [];
     document.getElementById("ses").innerText = `⚡ Sesi ${poses} Pose`;
     document.getElementById("kuponBadge").innerText =
       `Kupon #${formatKupon(kuponNum)}`;
@@ -850,7 +828,6 @@
     go("sCam");
 
     await openEventStream();
-    initEventRecorder();
   }
 
   function drawImageCover(ctx, img, x, y, w, h) {
@@ -894,12 +871,27 @@
     busy = true;
     cap.disabled = true;
 
-    if (rec && rec.state === "inactive") {
+    if (stream && typeof MediaRecorder !== "undefined") {
+      chunks = [];
       try {
+        mime = MediaRecorder.isTypeSupported("video/mp4")
+          ? "video/mp4"
+          : "video/webm";
+        rec = new MediaRecorder(stream, { mimeType: mime });
+      } catch (err) {
+        try {
+          rec = new MediaRecorder(stream);
+          mime = rec.mimeType || "video/mp4";
+        } catch (e2) {
+          rec = null;
+        }
+      }
+      if (rec) {
+        rec.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
         rec.start();
         document.getElementById("rec").style.display = "block";
-      } catch (e) {
-        rec = null;
       }
     }
 
@@ -916,24 +908,156 @@
     }, 1000);
   }
 
-  function stopEventVideo() {
+  function stopPoseClip() {
     return new Promise((resolve) => {
       if (!rec || rec.state === "inactive") return resolve(null);
-      const timer = setTimeout(() => {
+      const fallbackTimer = setTimeout(() => {
+        document.getElementById("rec").style.display = "none";
         resolve(chunks.length ? new Blob(chunks, { type: mime }) : null);
       }, 1500);
 
       rec.onstop = () => {
-        clearTimeout(timer);
+        clearTimeout(fallbackTimer);
+        document.getElementById("rec").style.display = "none";
         resolve(chunks.length ? new Blob(chunks, { type: mime }) : null);
       };
       try {
         rec.stop();
       } catch (e) {
-        clearTimeout(timer);
+        clearTimeout(fallbackTimer);
         resolve(null);
       }
     });
+  }
+
+  async function buildAnimatedStripVideo(clips, durationMs = 3000) {
+    try {
+      const list = (clips || []).filter(Boolean);
+      if (!list.length) return null;
+
+      const canvas = document.createElement("canvas");
+      if (typeof canvas.captureStream !== "function") {
+        return list[list.length - 1];
+      }
+
+      const scale = 0.6;
+      const W = 600 * scale;
+      const H = 1800 * scale;
+      const slotH = ((1540 - 25 * (poses - 1)) / poses) * scale;
+
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+
+      const urls = list.map((b) => URL.createObjectURL(b));
+      const videos = await Promise.all(
+        urls.map(
+          (src) =>
+            new Promise((resolve) => {
+              const v = document.createElement("video");
+              v.src = src;
+              v.muted = true;
+              v.loop = true;
+              v.playsInline = true;
+              const timer = setTimeout(() => resolve(null), 2000);
+              v.onloadeddata = () => {
+                clearTimeout(timer);
+                resolve(v);
+              };
+              v.onerror = () => {
+                clearTimeout(timer);
+                resolve(null);
+              };
+              v.load();
+            }),
+        ),
+      );
+
+      const validVideos = videos.filter(Boolean);
+      if (!validVideos.length) {
+        urls.forEach((u) => URL.revokeObjectURL(u));
+        return list[list.length - 1];
+      }
+
+      await Promise.all(validVideos.map((v) => v.play().catch(() => {})));
+
+      const recMime = MediaRecorder.isTypeSupported("video/mp4")
+        ? "video/mp4"
+        : "video/webm";
+      const outChunks = [];
+      const outStream = canvas.captureStream(24);
+      const outRec = new MediaRecorder(outStream, {
+        mimeType: recMime,
+        videoBitsPerSecond: 1500000,
+      });
+      outRec.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) outChunks.push(e.data);
+      };
+
+      let rafId = 0;
+      function drawFrame() {
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, W, H);
+
+        validVideos.forEach((v, i) => {
+          const y = 35 * scale + i * (slotH + 25 * scale);
+          const x = 35 * scale;
+          const w = 530 * scale;
+          const vr = (v.videoWidth || 4) / (v.videoHeight || 3);
+          const br = w / slotH;
+          let sx = 0,
+            sy = 0,
+            sw = v.videoWidth || 640,
+            sh = v.videoHeight || 480;
+          if (vr > br) {
+            sw = sh * br;
+            sx = ((v.videoWidth || 640) - sw) / 2;
+          } else {
+            sh = sw / br;
+            sy = ((v.videoHeight || 480) - sh) / 2;
+          }
+
+          ctx.save();
+          if (mir) {
+            ctx.translate(x + w, y);
+            ctx.scale(-1, 1);
+            ctx.drawImage(v, sx, sy, sw, sh, 0, 0, w, slotH);
+          } else {
+          if (mir) {
+            ctx.translate(x + w, y);
+            ctx.scale(-1, 1);
+            ctx.drawImage(v, sx, sy, sw, sh, 0, 0, w, slotH);
+          } else {
+            ctx.drawImage(v, sx, sy, sw, sh, x, y, w, slotH);
+          }
+          ctx.restore();
+        });
+
+        if (frameImg) ctx.drawImage(frameImg, 0, 0, W, H);
+        rafId = requestAnimationFrame(drawFrame);
+      }
+
+      return await new Promise((resolve) => {
+        outRec.onstop = () => {
+          cancelAnimationFrame(rafId);
+          validVideos.forEach((v) => v.pause());
+          urls.forEach((u) => URL.revokeObjectURL(u));
+          resolve(
+            outChunks.length
+              ? new Blob(outChunks, { type: recMime })
+              : list[list.length - 1],
+          );
+        };
+        outRec.start();
+        drawFrame();
+        setTimeout(() => {
+          if (outRec.state !== "inactive") outRec.stop();
+        }, durationMs);
+      });
+    } catch (err) {
+      console.warn("Safari fallback video BTS:", err);
+      return clips[clips.length - 1] || null;
+    }
   }
 
   async function takeShot() {
@@ -955,18 +1079,23 @@
       x.scale(-1, 1);
     }
     x.drawImage(vid, 0, 0, c.width, c.height);
-    photos.push(c);
     busy = false;
+
+    const clip = await stopPoseClip();
+    if (clip) poseClips[photos.length] = clip;
+    photos.push(c);
 
     if (photos.length < poses) {
       cap.disabled = false;
       cap.innerText = `📸 Foto ${photos.length + 1} (Klik / Remote)`;
     } else {
-      const vidBlob = await stopEventVideo();
       stopCam();
-      finishEventSession(vidBlob);
+      cap.innerText = "⏳ Merender Video BTS...";
+      const liveStripBlob = await buildAnimatedStripVideo(poseClips);
+      finishEventSession(liveStripBlob);
     }
   }
+
 
   async function finishEventSession(vidBlob) {
     const labelKupon = `Kupon #${formatKupon(kuponNum)}`;
