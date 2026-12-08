@@ -335,13 +335,16 @@
         box-shadow: 0 10px 25px rgba(74, 50, 34, 0.08);
       }
       #qrc {
-        display: inline-block;
-        margin: 10px auto;
-        padding: 8px;
-        background: #fff;
-        border-radius: 12px;
-        border: 1px solid #efe5dc;
-      }
+  background: #ffffff;
+  padding: 16px;
+  border-radius: 12px;
+  display: inline-block;
+}
+#qrc img, #qrc canvas {
+  display: block;
+  margin: 0 auto;
+}
+
 
       .top-bar {
         position: fixed;
@@ -1340,7 +1343,15 @@
         qrs.innerText = "Mengunggah Strip, Video BTS & Foto Polos ke QR...";
         const url = await uploadPair(imgBlob, lastVidBlob, rawBlobs);
         if (url) {
-          new QRCode(qrc, { text: url, width: 220, height: 220 });
+          new QRCode(qrc, {
+  text: url,
+  width: 260,
+  height: 260,
+  colorDark: "#000000",
+  colorLight: "#ffffff",
+  correctLevel: QRCode.CorrectLevel.L,
+});
+
           qrs.innerText =
             "Scan QR di atas untuk unduh Photo Strip, Video BTS & Foto Polos!";
           saveToDB(
@@ -1399,27 +1410,39 @@
       return json.secure_url || null;
     }
 
-    async function uploadPair(imgBlob, vidBlob, rawBlobs = []) {
-      try {
-        const [stripUrl, vidUrl, ...rawUrls] = await Promise.all([
-          uploadSingleFile(imgBlob, "image"),
-          vidBlob
-            ? uploadSingleFile(vidBlob, "video")
-            : Promise.resolve(null),
-          ...rawBlobs.map((b) => uploadSingleFile(b, "image")),
-        ]);
-        if (!stripUrl) return null;
-        const validRaw = rawUrls.filter(Boolean).join(",");
-        const base = window.location.href.substring(
-          0,
-          window.location.href.lastIndexOf("/"),
-        );
-        return `${base}/galeri.html?img=${encodeURIComponent(stripUrl)}&vid=${encodeURIComponent(vidUrl || "")}&raw=${encodeURIComponent(validRaw)}`;
-      } catch (e) {
-        console.error("uploadPair error:", e);
-        return null;
-      }
-    }
+    // Helper untuk membuang awalan URL Cloudinary yang berulang
+function shortCld(url) {
+  if (!url) return "";
+  return url
+    .replace(`https://cloudinary.com{CLOUD_NAME}/image/upload/`, "")
+    .replace(`https://cloudinary.com{CLOUD_NAME}/video/upload/`, "");
+}
+
+async function uploadPair(imgBlob, vidBlob, rawBlobs = []) {
+  try {
+    const [stripUrl, vidUrl, ...rawUrls] = await Promise.all([
+      uploadSingleFile(imgBlob, "image"),
+      vidBlob ? uploadSingleFile(vidBlob, "video") : Promise.resolve(null),
+      ...rawBlobs.map((b) => uploadSingleFile(b, "image")),
+    ]);
+    if (!stripUrl) return null;
+
+    // Kirim kode pendek saja agar QR Code renggang & cepat di-scan
+    const sImg = shortCld(stripUrl);
+    const sVid = shortCld(vidUrl);
+    const sRaw = rawUrls.filter(Boolean).map(shortCld).join(",");
+
+    const base = window.location.href.substring(
+      0,
+      window.location.href.lastIndexOf("/"),
+    );
+    return `${base}/galeri.html?c=${CLOUD_NAME}&img=${encodeURIComponent(sImg)}&vid=${encodeURIComponent(sVid)}&raw=${encodeURIComponent(sRaw)}`;
+  } catch (e) {
+    console.error("uploadPair error:", e);
+    return null;
+  }
+}
+
 
     function saveToDB(nama, imgBlob, vidBlob, rawBlobs, url) {
       if (!db) return;
