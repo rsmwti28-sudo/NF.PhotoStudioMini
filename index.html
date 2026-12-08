@@ -1187,49 +1187,7 @@
         );
       }
 
-      async function uploadSingleFile(blob, endpoint) {
-        if (!blob) return null;
-        const fd = new FormData();
-        fd.append("file", blob);
-        fd.append("upload_preset", UPLOAD_PRESET);
-
-              const res = await fetch(
-          "https://cloudinary.com" + CLOUD_NAME + "/" + endpoint + "/upload",
-          {
-            method: "POST",
-            body: fd,
-          },
-        );
-
-        const json = await res.json();
-        if (!res.ok) {
-          console.error("Cloudinary error:", json);
-          return null;
-        }
-        return json.secure_url || null;
-      }
-
-      async function uploadPair(imgBlob, vidBlob, rawBlobs = []) {
-        try {
-          const [stripUrl, vidUrl, ...rawUrls] = await Promise.all([
-            uploadSingleFile(imgBlob, "image"),
-            vidBlob
-              ? uploadSingleFile(vidBlob, "video")
-              : Promise.resolve(null),
-            ...rawBlobs.map((b) => uploadSingleFile(b, "image")),
-          ]);
-          if (!stripUrl) return null;
-          const validRaw = rawUrls.filter(Boolean).join(",");
-          const base = window.location.href.substring(
-            0,
-            window.location.href.lastIndexOf("/"),
-          );
-          return `${base}/galeri.html?img=${encodeURIComponent(stripUrl)}&vid=${encodeURIComponent(vidUrl || "")}&raw=${encodeURIComponent(validRaw)}`;
-        } catch (e) {
-          console.error("uploadPair error:", e);
-          return null;
-        }
-      }
+     
 
       function saveToDB(nama, imgBlob, vidBlob, rawBlobs, url) {
         if (!db) return;
