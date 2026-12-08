@@ -1,0 +1,1170 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Event Photobooth Express (Mode Kilat)</title>
+    <script src="https://cloudflare.com"></script>
+    <style>
+      @import url("https://googleapis.com");
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        font-family:
+          "Plus Jakarta Sans",
+          -apple-system,
+          BlinkMacSystemFont,
+          sans-serif;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      body {
+        background: radial-gradient(
+          circle at 20% 10%,
+          #fffdfb 0%,
+          #f5ebe0 55%,
+          #ead8c5 100%
+        );
+        color: #3e2723;
+        text-align: center;
+        padding: 16px;
+        min-height: 100vh;
+      }
+
+      .scr {
+        display: none;
+        max-width: 540px;
+        margin: 0 auto;
+        padding-top: 46px;
+        animation: fadeIn 0.35s ease;
+      }
+      .scr.on {
+        display: block;
+      }
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .brand-logo {
+        width: 130px;
+        height: 130px;
+        border-radius: 50%;
+        object-fit: cover;
+        margin: 4px auto 12px;
+        display: block;
+        border: 3px solid #a67b5b;
+        box-shadow: 0 12px 28px rgba(74, 50, 34, 0.18);
+      }
+
+      h1 {
+        font-family: "Cormorant Garamond", serif;
+        font-size: 2.1rem;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        margin: 4px 0 2px;
+        color: #4a3222;
+      }
+      .tagline {
+        font-size: 0.72rem;
+        letter-spacing: 3px;
+        text-transform: uppercase;
+        color: #8d6e63;
+        font-weight: 700;
+        margin-bottom: 16px;
+      }
+      h2 {
+        font-size: 1.35rem;
+        font-weight: 800;
+        margin: 8px 0 6px;
+        color: #4a3222;
+      }
+      p.sub {
+        color: #795548;
+        font-size: 0.88rem;
+        margin-bottom: 18px;
+      }
+
+      /* Tombol Nuansa Espresso & Bronze */
+      .btn {
+        background: linear-gradient(135deg, #5d4037 0%, #3e2723 100%);
+        color: #fff8f0;
+        border: 0;
+        padding: 14px 24px;
+        border-radius: 50px;
+        font-size: 0.95rem;
+        font-weight: 700;
+        cursor: pointer;
+        margin: 5px;
+        display: inline-block;
+        text-decoration: none;
+        box-shadow: 0 8px 18px -4px rgba(62, 39, 35, 0.35);
+        transition:
+          transform 0.15s,
+          box-shadow 0.15s;
+      }
+      .btn:active {
+        transform: scale(0.96);
+      }
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        box-shadow: none;
+      }
+      .sec {
+        background: #efe5dc;
+        color: #4a3222;
+        border: 1px solid #d7ccc8;
+        box-shadow: none;
+      }
+      .grn {
+        background: linear-gradient(135deg, #2e7d32 0%, #1b5e20 100%);
+        color: #fff;
+        box-shadow: 0 8px 18px -4px rgba(27, 94, 32, 0.3);
+      }
+      .blu {
+        background: linear-gradient(135deg, #1565c0 0%, #0d47a1 100%);
+        color: #fff;
+        box-shadow: 0 8px 18px -4px rgba(13, 71, 161, 0.3);
+      }
+      .amb {
+        background: linear-gradient(135deg, #c59b6d 0%, #a67b5b 100%);
+        color: #fff;
+        box-shadow: 0 8px 18px -4px rgba(166, 123, 91, 0.4);
+      }
+
+      /* Kartu Warm Cream Estetik */
+      .box {
+        background: rgba(255, 253, 250, 0.85);
+        backdrop-filter: blur(12px);
+        border: 1.5px solid #e6d5c3;
+        padding: 18px;
+        border-radius: 22px;
+        margin-bottom: 18px;
+        box-shadow: 0 10px 25px rgba(74, 50, 34, 0.06);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+
+      .pkg-card {
+        border: 2px solid #e6d5c3;
+        border-radius: 20px;
+        padding: 16px 14px;
+        background: #fffdfb;
+        cursor: pointer;
+        text-align: left;
+        transition: all 0.22s ease;
+        box-shadow: 0 6px 16px rgba(74, 50, 34, 0.05);
+      }
+      .pkg-card.sel {
+        border-color: #8d6e63;
+        background: linear-gradient(145deg, #fff8f0 0%, #f3e5d8 100%);
+        box-shadow: 0 10px 24px rgba(141, 110, 99, 0.22);
+        transform: translateY(-2px);
+      }
+      .pkg-card h3 {
+        font-size: 1.02rem;
+        margin-bottom: 4px;
+        color: #3e2723;
+      }
+      .pkg-price {
+        color: #a67b5b;
+        font-weight: 800;
+        font-size: 0.88rem;
+        margin-bottom: 8px;
+        display: block;
+      }
+      .pkg-card p {
+        font-size: 0.78rem;
+        color: #5d4037;
+        line-height: 1.5;
+      }
+
+      .card {
+        border: 2px solid #e6d5c3;
+        border-radius: 16px;
+        padding: 10px;
+        background: #fffdfb;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        color: #4a3222;
+      }
+      .card.sel {
+        border-color: #8d6e63;
+        background: #f3e5d8;
+        box-shadow: 0 8px 20px rgba(141, 110, 99, 0.2);
+        transform: scale(1.02);
+      }
+      .card img {
+        width: 100%;
+        height: 145px;
+        object-fit: contain;
+        background: #efe5dc;
+        border-radius: 10px;
+        display: block;
+        margin-bottom: 8px;
+      }
+
+      /* Area Kamera & Hitung Mundur */
+      .cam {
+        position: relative;
+        width: 100%;
+        border-radius: 22px;
+        overflow: hidden;
+        background: #2c1e16;
+        aspect-ratio: 4/3;
+        border: 3px solid #d7ccc8;
+        box-shadow: 0 16px 34px rgba(62, 39, 35, 0.22);
+      }
+      video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transform: scaleX(-1);
+      }
+      video.flip {
+        transform: scaleX(1);
+      }
+      #cnt {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 6rem;
+        font-weight: 800;
+        color: #fffdfb;
+        text-shadow: 0 4px 24px rgba(62, 39, 35, 0.85);
+        pointer-events: none;
+      }
+      #rec {
+        position: absolute;
+        top: 14px;
+        left: 14px;
+        background: #b71c1c;
+        color: #fff;
+        padding: 5px 12px;
+        border-radius: 20px;
+        font-size: 0.75rem;
+        font-weight: 800;
+        display: none;
+        letter-spacing: 0.5px;
+      }
+      #kuponBadge {
+        position: absolute;
+        top: 14px;
+        right: 14px;
+        background: #4a3222;
+        color: #fff8f0;
+        padding: 5px 12px;
+        border-radius: 20px;
+        font-size: 0.8rem;
+        font-weight: 800;
+      }
+
+      #out {
+        width: 100%;
+        max-width: 290px;
+        border-radius: 16px;
+        margin: 12px auto;
+        display: block;
+        border: 3px solid #fff;
+        box-shadow: 0 14px 30px rgba(62, 39, 35, 0.18);
+      }
+      .retake-bar {
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+        margin: 12px auto;
+        flex-wrap: wrap;
+      }
+      .retake-btn {
+        background: #fffdfb;
+        color: #4a3222;
+        border: 1.5px solid #d7ccc8;
+        padding: 7px 10px;
+        border-radius: 12px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .qr {
+        background: #fffdfb;
+        color: #3e2723;
+        border: 1.5px solid #e6d5c3;
+        padding: 18px;
+        border-radius: 20px;
+        margin-top: 16px;
+        box-shadow: 0 10px 25px rgba(74, 50, 34, 0.08);
+      }
+      #qrc {
+        display: inline-block;
+        margin: 10px auto;
+        padding: 8px;
+        background: #fff;
+        border-radius: 12px;
+        border: 1px solid #efe5dc;
+      }
+
+      .top-bar {
+        position: fixed;
+        top: 12px;
+        left: 12px;
+        right: 12px;
+        display: flex;
+        justify-content: space-between;
+        z-index: 900;
+        pointer-events: none;
+      }
+      .top-bar > * {
+        pointer-events: auto;
+      }
+      .modal {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(44, 30, 22, 0.78);
+        backdrop-filter: blur(6px);
+        z-index: 1000;
+        padding: 16px;
+        overflow-y: auto;
+      }
+      .modal-box {
+        max-width: 480px;
+        margin: 20px auto;
+        background: #fffdfb;
+        color: #3e2723;
+        border: 2px solid #e6d5c3;
+        padding: 20px;
+        border-radius: 22px;
+        text-align: left;
+      }
+      .q-item {
+        background: #f8efe6;
+        padding: 14px;
+        border-radius: 14px;
+        margin-bottom: 10px;
+        border: 1px solid #e6d5c3;
+      }
+
+      @media print {
+        @page {
+          size: 4in 6in;
+          margin: 0;
+        }
+        body * {
+          visibility: hidden;
+        }
+        #out {
+          visibility: visible;
+          position: fixed;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          margin: 0;
+          border-radius: 0;
+          border: 0;
+          box-shadow: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="top-bar">
+      <button
+        class="btn sec"
+        style="padding: 8px 14px; font-size: 0.82rem; margin: 0"
+        onclick="openQueue()"
+      >
+        📋 Antrean Kupon (<span id="qCount">0</span>)
+      </button>
+    </div>
+
+    <!-- SCREEN 1: SETUP ACARA (1X DI AWAL EVENT) -->
+    <div id="sSetup" class="scr on">
+      <img src="./logo.png" alt="NF. Studiophotomini" class="brand-logo" />
+      <h1>NF. Studiophotomini</h1>
+      <p class="tagline">Capture Your Moment</p>
+
+      <div class="box">
+        <label style="font-weight: 700; font-size: 0.9rem"
+          >1. Mulai dari Nomor Kupon Antrean:</label
+        >
+        <input type="number" id="startKupon" value="1" min="1" />
+
+        <label
+          style="
+            font-weight: 700;
+            font-size: 0.9rem;
+            display: block;
+            margin-top: 16px;
+          "
+          >2. Pilih Bingkai Acara:</label
+        >
+        <div id="gal" class="grid"></div>
+
+        <label
+          class="btn sec"
+          style="
+            width: 100%;
+            text-align: center;
+            font-size: 0.85rem;
+            padding: 10px;
+            margin: 4px 0 0;
+          "
+        >
+          ➕ Unggah Bingkai PNG Acara (600x1800)
+          <input
+            type="file"
+            accept="image/png"
+            hidden
+            onchange="upFrame(event)"
+          />
+        </label>
+        <p
+          id="lbl"
+          style="
+            font-size: 0.82rem;
+            color: #fbbf24;
+            margin-top: 8px;
+            text-align: center;
+          "
+        ></p>
+      </div>
+
+      <button
+        class="btn"
+        style="width: 100%; font-size: 1.05rem"
+        onclick="mulaiEvent()"
+      >
+        🚀 Buka Booth & Mulai Kamera
+      </button>
+    </div>
+
+    <!-- SCREEN 2: KAMERA EVENT KILAT -->
+    <div id="sCam" class="scr">
+      <div
+        style="
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 10px;
+          gap: 6px;
+        "
+      >
+        <button
+          class="btn sec"
+          style="padding: 8px 12px; font-size: 0.8rem; margin: 0"
+          onclick="
+            stopCam();
+            go('sSetup');
+          "
+        >
+          ⚙️ Setup
+        </button>
+        <b id="ses" style="font-size: 0.88rem">⚡ Sesi 3 Pose</b>
+        <div>
+          <button
+            class="btn sec"
+            style="padding: 8px 10px; font-size: 0.78rem; margin: 0"
+            onclick="switchCam()"
+          >
+            📷 Ganti Cam
+          </button>
+          <button
+            class="btn sec"
+            style="padding: 8px 10px; font-size: 0.78rem; margin: 0"
+            onclick="
+              vid.classList.toggle('flip');
+              mir = !mir;
+            "
+          >
+            🔄 Mirror
+          </button>
+        </div>
+      </div>
+
+      <div class="cam">
+        <video id="vid" autoplay playsinline muted></video>
+        <div id="rec">● REC BTS</div>
+        <div id="kuponBadge">Kupon #01</div>
+        <div id="cnt"></div>
+      </div>
+
+      <div style="margin-top: 16px">
+        <button
+          id="cap"
+          class="btn"
+          style="width: 100%; max-width: 340px; font-size: 1.1rem"
+          onclick="snap()"
+        >
+          📸 Mulai Foto 1 (Klik / Remote)
+        </button>
+        <br />
+        <button
+          class="btn sec"
+          style="padding: 8px 16px; font-size: 0.82rem; margin-top: 8px"
+          onclick="resetCam()"
+        >
+          Ulangi Sesi Ini
+        </button>
+      </div>
+    </div>
+
+    <!-- SCREEN 3: HASIL INSTAN (LANGSUNG QR & CETAK) -->
+    <div id="sDone" class="scr">
+      <h2 id="doneTitle">✅ Selesai! Kupon #01</h2>
+      <p class="sub" style="margin-bottom: 8px">
+        Scan QR di bawah & ambil cetakan di meja samping
+      </p>
+
+      <div class="qr" id="qr">
+        <h4>Scan QR (Strip + Video BTS + Foto Polos)</h4>
+        <div id="qrc"></div>
+        <p id="qrs" style="font-size: 0.85rem; color: #475569"></p>
+      </div>
+
+      <div style="margin-top: 14px">
+        <button class="btn blu" onclick="window.print()">
+          🖨️ Cetak 4R (2 Strip)
+        </button>
+        <button class="btn grn" onclick="dl()">💾 Simpan 4R</button>
+      </div>
+
+      <img id="out" alt="Hasil 4R" />
+
+      <button
+        class="btn"
+        style="
+          width: 100%;
+          max-width: 360px;
+          margin-top: 14px;
+          font-size: 1.1rem;
+        "
+        onclick="lanjutTamuBerikutnya()"
+      >
+        ⚡ Tamu Berikutnya (Kupon #<span id="nextKuponText">02</span>) ➔
+      </button>
+    </div>
+
+    <!-- MODAL ANTREAN OFFLINE -->
+    <div id="modalQ" class="modal">
+      <div class="modal-box">
+        <div
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+          "
+        >
+          <h3>Daftar Kupon Event</h3>
+          <button
+            onclick="document.getElementById('modalQ').style.display = 'none'"
+            style="
+              background: #ef4444;
+              color: #fff;
+              border: 0;
+              padding: 6px 12px;
+              border-radius: 8px;
+              font-weight: 700;
+              cursor: pointer;
+            "
+          >
+            Tutup
+          </button>
+        </div>
+        <button
+          id="btnUpAll"
+          class="btn grn"
+          style="width: 100%; margin: 0 0 14px; text-align: center"
+          onclick="uploadAllQueue()"
+        >
+          ☁️ Upload Semua Kupon Offline ke Cloud
+        </button>
+        <div id="qList"></div>
+      </div>
+    </div>
+
+    <canvas id="cvs" hidden></canvas>
+
+    <script>
+      const CLOUD_NAME = "aqx30b4q";
+      const UPLOAD_PRESET = "Nf.StudioPhotoMini";
+
+      const BINGKAI = [
+        {
+          nama: "Graduation Gold (3 Pose)",
+          p: 3,
+          bg: "#111827",
+          tc: "#FBBF24",
+          txt: "HAPPY GRADUATION • 2026",
+        },
+        {
+          nama: "Classic White (3 Pose)",
+          p: 3,
+          bg: "#FFFFFF",
+          tc: "#1E293B",
+          txt: "SPECIAL EVENT • 2026",
+        },
+        {
+          nama: "Wedding Maroon (4 Pose)",
+          p: 4,
+          bg: "#7F1D1D",
+          tc: "#FEF2F2",
+          txt: "THE WEDDING CELEBRATION",
+        },
+        {
+          nama: "Party Cream (4 Pose)",
+          p: 4,
+          bg: "#FEF3C7",
+          tc: "#78350F",
+          txt: "CELEBRATE TOGETHER",
+        },
+      ];
+
+      let kuponNum = 1;
+      let poses = 3,
+        photos = [],
+        frameImg = null,
+        mir = true,
+        busy = false;
+      let stream = null,
+        rec = null,
+        chunks = [],
+        mime = "video/mp4";
+      let db = null;
+      const vid = document.getElementById("vid"),
+        cnt = document.getElementById("cnt"),
+        cap = document.getElementById("cap");
+
+      const reqDB = indexedDB.open("EventPhotoboxDB", 1);
+      reqDB.onupgradeneeded = (e) =>
+        e.target.result.createObjectStore("kupon", {
+          keyPath: "id",
+          autoIncrement: true,
+        });
+      reqDB.onsuccess = (e) => {
+        db = e.target.result;
+        updateCount();
+      };
+
+      function formatKupon(n) {
+        return String(n).padStart(2, "0");
+      }
+
+      function go(id) {
+        document
+          .querySelectorAll(".scr")
+          .forEach((e) => e.classList.remove("on"));
+        document.getElementById(id).classList.add("on");
+      }
+
+      function makeDummy(b) {
+        const c = document.createElement("canvas");
+        c.width = 600;
+        c.height = 1800;
+        const x = c.getContext("2d");
+        x.fillStyle = b.bg;
+        x.fillRect(0, 0, 600, 1800);
+        const h = (1540 - 25 * (b.p - 1)) / b.p;
+        for (let i = 0; i < b.p; i++)
+          x.clearRect(35, 35 + i * (h + 25), 530, h);
+        x.fillStyle = b.tc;
+        x.font = "bold 24px sans-serif";
+        x.textAlign = "center";
+        x.fillText(b.txt, 300, 1730);
+        return c.toDataURL("image/png");
+      }
+
+      function initGallery() {
+        const g = document.getElementById("gal");
+        BINGKAI.forEach((b, i) => {
+          const src = b.file || makeDummy(b);
+          const d = document.createElement("div");
+          d.className = "card" + (i === 0 ? " sel" : "");
+          d.innerHTML = `<img src="${src}"><b>${b.nama}</b>`;
+          d.onclick = () => selFrame(b, src, d);
+          g.appendChild(d);
+          if (i === 0) selFrame(b, src, d);
+        });
+      }
+
+      function selFrame(b, src, el) {
+        poses = b.p;
+        document.getElementById("lbl").innerText = `Bingkai Aktif: ${b.nama}`;
+        document
+          .querySelectorAll(".card")
+          .forEach((c) => c.classList.remove("sel"));
+        if (el) el.classList.add("sel");
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => (frameImg = img);
+        img.src = src;
+      }
+
+      function upFrame(e) {
+        const f = e.target.files[0];
+        if (!f) return;
+        document
+          .querySelectorAll(".card")
+          .forEach((c) => c.classList.remove("sel"));
+        document.getElementById("lbl").innerText =
+          `Bingkai Acara: ${f.name} (${poses} Pose)`;
+        const r = new FileReader();
+        r.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => (frameImg = img);
+          img.src = ev.target.result;
+        };
+        r.readAsDataURL(f);
+      }
+
+      function mulaiEvent() {
+        kuponNum = parseInt(document.getElementById("startKupon").value) || 1;
+        startCam();
+      }
+
+      function lanjutTamuBerikutnya() {
+        kuponNum++;
+        document.getElementById("startKupon").value = kuponNum;
+        startCam();
+      }
+
+      let facing = "user";
+
+      async function openEventStream() {
+        if (stream) {
+          stream.getTracks().forEach((t) => t.stop());
+        }
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: facing,
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+            },
+            audio: false,
+          });
+        } catch (e) {
+          const sim = document.createElement("canvas");
+          sim.width = 640;
+          sim.height = 480;
+          const sx = sim.getContext("2d");
+          let f = 0;
+          setInterval(() => {
+            f++;
+            sx.fillStyle = `hsl(${f % 360}, 60%, 40%)`;
+            sx.fillRect(0, 0, 640, 480);
+            sx.fillStyle = "#fff";
+            sx.font = "bold 28px sans-serif";
+            sx.textAlign = "center";
+            sx.fillText("SIMULASI KAMERA CPU", 320, 240);
+          }, 50);
+          stream = sim.captureStream(24);
+        }
+        vid.srcObject = stream;
+      }
+
+      async function switchCam() {
+        if (busy) return;
+        facing = facing === "user" ? "environment" : "user";
+        mir = facing === "user";
+        vid.classList.toggle("flip", !mir);
+        await openEventStream();
+      }
+
+      async function startCam() {
+        photos = [];
+        chunks = [];
+        rec = null;
+        document.getElementById("ses").innerText = `⚡ Sesi ${poses} Pose`;
+        document.getElementById("kuponBadge").innerText =
+          `Kupon #${formatKupon(kuponNum)}`;
+        cap.innerText = "📸 Mulai Foto 1 (Klik / Remote)";
+        cap.disabled = false;
+        go("sCam");
+
+        await openEventStream();
+
+        mime = MediaRecorder.isTypeSupported("video/mp4")
+          ? "video/mp4"
+          : "video/webm";
+        rec = new MediaRecorder(stream, { mimeType: mime });
+        rec.ondataavailable = (e) => {
+          if (e.data.size > 0) chunks.push(e.data);
+        };
+        rec.onstop = () => {
+          const blob = new Blob(chunks, { type: mime });
+          stopCam();
+          finishEventSession(blob);
+        };
+      }
+
+      function drawImageCover(ctx, img, x, y, w, h) {
+        const imgRatio = img.width / img.height;
+        const boxRatio = w / h;
+        let sx = 0,
+          sy = 0,
+          sw = img.width,
+          sh = img.height;
+        if (imgRatio > boxRatio) {
+          sw = img.height * boxRatio;
+          sx = (img.width - sw) / 2;
+        } else {
+          sh = img.width / boxRatio;
+          sy = (img.height - sh) / 2;
+        }
+        ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+      }
+
+      function stopCam() {
+        if (stream) {
+          stream.getTracks().forEach((t) => t.stop());
+          stream = null;
+        }
+        document.getElementById("rec").style.display = "none";
+      }
+
+      function resetCam() {
+        if (rec && rec.state !== "inactive") {
+          rec.onstop = null;
+          rec.stop();
+        }
+        stopCam();
+        startCam();
+      }
+
+      function snap() {
+        if (busy || photos.length >= poses) return;
+        busy = true;
+        cap.disabled = true;
+
+        if (rec) {
+          if (rec.state === "inactive") rec.start();
+          else if (rec.state === "paused") rec.resume();
+          document.getElementById("rec").style.display = "block";
+        }
+
+        let n = 3;
+        cnt.innerText = n;
+        const t = setInterval(() => {
+          n--;
+          if (n > 0) cnt.innerText = n;
+          else {
+            clearInterval(t);
+            cnt.innerText = "";
+            takeShot();
+          }
+        }, 1000);
+      }
+
+      function takeShot() {
+        // Efek kilat layar (Screen Flash) saat jepret
+        const flash = document.createElement("div");
+        flash.style.cssText =
+          "position:fixed;inset:0;background:#fff;z-index:9999;pointer-events:none;transition:opacity .25s";
+        document.body.appendChild(flash);
+        setTimeout(() => {
+          flash.style.opacity = "0";
+          setTimeout(() => flash.remove(), 250);
+        }, 60);
+        const c = document.createElement("canvas");
+        c.width = vid.videoWidth;
+        c.height = vid.videoHeight;
+        const x = c.getContext("2d");
+        if (mir) {
+          x.translate(c.width, 0);
+          x.scale(-1, 1);
+        }
+        x.drawImage(vid, 0, 0, c.width, c.height);
+        photos.push(c);
+        busy = false;
+
+        if (photos.length < poses) {
+          if (rec && rec.state === "recording") {
+            rec.pause();
+            document.getElementById("rec").style.display = "none";
+          }
+          cap.disabled = false;
+          cap.innerText = `📸 Foto ${photos.length + 1} (Klik / Remote)`;
+        } else if (rec && rec.state !== "inactive") {
+          rec.stop();
+        }
+      }
+
+      async function finishEventSession(vidBlob) {
+        const labelKupon = `Kupon #${formatKupon(kuponNum)}`;
+        document.getElementById("doneTitle").innerText =
+          `✅ Selesai! ${labelKupon}`;
+        document.getElementById("nextKuponText").innerText = formatKupon(
+          kuponNum + 1,
+        );
+
+        const strip = document.createElement("canvas");
+        strip.width = 600;
+        strip.height = 1800;
+        const sx = strip.getContext("2d");
+        sx.fillStyle = "#fff";
+        sx.fillRect(0, 0, 600, 1800);
+        sx.filter = "contrast(1.06) brightness(1.03) saturate(1.08)";
+        const h = (1540 - 25 * (poses - 1)) / poses;
+        function drawImageCover(ctx, img, x, y, w, h) {
+          const imgRatio = img.width / img.height;
+          const boxRatio = w / h;
+          let sx = 0,
+            sy = 0,
+            sw = img.width,
+            sh = img.height;
+          if (imgRatio > boxRatio) {
+            sw = img.height * boxRatio;
+            sx = (img.width - sw) / 2;
+          } else {
+            sh = img.width / boxRatio;
+            sy = (img.height - sh) / 2;
+          }
+          ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+        }
+
+        // Lalu di dalam renderReviewPreview(), ganti baris photos.forEach(...) menjadi:
+        photos.forEach((p, i) =>
+          drawImageCover(sx, p, 35, 35 + i * (h + 25), 530, h),
+        );
+        sx.filter = "none";
+        if (frameImg) sx.drawImage(frameImg, 0, 0, 600, 1800);
+
+        const c = document.getElementById("cvs");
+        c.width = 1200;
+        c.height = 1800;
+        const x = c.getContext("2d");
+        x.drawImage(strip, 0, 0, 600, 1800);
+        x.drawImage(strip, 600, 0, 600, 1800);
+        x.strokeStyle = "rgba(150,150,150,0.5)";
+        x.lineWidth = 2;
+        x.setLineDash([12, 12]);
+        x.beginPath();
+        x.moveTo(600, 0);
+        x.lineTo(600, 1800);
+        x.stroke();
+
+        document.getElementById("out").src = c.toDataURL("image/jpeg", 0.92);
+        go("sDone");
+
+        const qrs = document.getElementById("qrs"),
+          qrc = document.getElementById("qrc");
+        qrc.innerHTML = "";
+        qrs.innerText = "Menyiapkan QR Code...";
+
+        const rawBlobs = await Promise.all(
+          photos.map(
+            (p) => new Promise((res) => p.toBlob(res, "image/jpeg", 0.88)),
+          ),
+        );
+
+        strip.toBlob(
+          async (imgBlob) => {
+            if (!navigator.onLine) {
+              saveToDB(labelKupon, imgBlob, vidBlob, rawBlobs, null);
+              qrs.innerText = `Mode Offline: Tersimpan otomatis sebagai ${labelKupon}. Upload nanti saat ada sinyal!`;
+              return;
+            }
+
+            qrs.innerText = "Mengunggah foto & video ke QR...";
+            const url = await uploadPair(imgBlob, vidBlob, rawBlobs);
+            if (url) {
+              new QRCode(qrc, { text: url, width: 190, height: 190 });
+              qrs.innerText = `Scan QR di atas untuk ${labelKupon}!`;
+              saveToDB(labelKupon, imgBlob, vidBlob, rawBlobs, url);
+            } else {
+              saveToDB(labelKupon, imgBlob, vidBlob, rawBlobs, null);
+              qrs.innerText = `Sinyal lemah: Tersimpan otomatis di Antrean (${labelKupon}).`;
+            }
+          },
+          "image/jpeg",
+          0.9,
+        );
+      }
+
+      async function uploadSingleFile(blob, endpoint) {
+        const now = new Date();
+        const folder = `event_${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+        const fd = new FormData();
+        fd.append("file", blob);
+        fd.append("upload_preset", UPLOAD_PRESET);
+        fd.append("folder", folder);
+        const res = await fetch(
+          `https://cloudinary.com{CLOUD_NAME}/${endpoint}/upload`,
+          { method: "POST", body: fd },
+        );
+        const json = await res.json();
+        return json.secure_url || null;
+      }
+
+      async function uploadPair(imgBlob, vidBlob, rawBlobs = []) {
+        try {
+          const [stripUrl, vidUrl, ...rawUrls] = await Promise.all([
+            uploadSingleFile(imgBlob, "image"),
+            uploadSingleFile(vidBlob, "video"),
+            ...rawBlobs.map((b) => uploadSingleFile(b, "image")),
+          ]);
+          if (!stripUrl || !vidUrl) return null;
+          const validRaw = rawUrls.filter(Boolean).join(",");
+          const base = window.location.href.substring(
+            0,
+            window.location.href.lastIndexOf("/"),
+          );
+          return `${base}/galeri.html?img=${encodeURIComponent(stripUrl)}&vid=${encodeURIComponent(vidUrl)}&raw=${encodeURIComponent(validRaw)}`;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function saveToDB(nama, imgBlob, vidBlob, rawBlobs, url) {
+        if (!db) return;
+        const tx = db.transaction("kupon", "readwrite");
+        tx.objectStore("kupon").add({
+          nama,
+          waktu: new Date().toLocaleTimeString("id-ID", {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+          imgBlob,
+          vidBlob,
+          rawBlobs,
+          url,
+        });
+        tx.oncomplete = () => updateCount();
+      }
+
+      function updateCount() {
+        if (!db) return;
+        db
+          .transaction("kupon", "readonly")
+          .objectStore("kupon")
+          .getAll().onsuccess = (e) => {
+          document.getElementById("qCount").innerText = e.target.result.filter(
+            (x) => !x.url,
+          ).length;
+        };
+      }
+
+      function openQueue() {
+        document.getElementById("modalQ").style.display = "block";
+        const list = document.getElementById("qList");
+        db
+          .transaction("kupon", "readonly")
+          .objectStore("kupon")
+          .getAll().onsuccess = (e) => {
+          const arr = e.target.result.reverse();
+          if (!arr.length) {
+            list.innerHTML =
+              "<p style='color:#94a3b8;text-align:center'>Belum ada kupon tersimpan.</p>";
+            return;
+          }
+          list.innerHTML = arr
+            .map(
+              (it) => `
+      <div class="q-item">
+        <div style="display:flex;justify-content:space-between">
+          <b>${it.nama} <small style="color:#94a3b8">(${it.waktu})</small></b>
+          <span style="font-size:.75rem;padding:2px 8px;border-radius:6px;background:${it.url ? "#16a34a" : "#d97706"}">${it.url ? "Online" : "Offline"}</span>
+        </div>
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+          ${
+            it.url
+              ? `
+            <a href="https://wa.me{encodeURIComponent('Halo, ini link Photo Strip, Video BTS & Foto Polos untuk ' + it.nama + ': ' + it.url)}" target="_blank" class="btn grn" style="padding:6px 12px;font-size:.8rem;margin:0">📲 Kirim WA</a>
+            <a href="${it.url}" target="_blank" class="btn blu" style="padding:6px 12px;font-size:.8rem;margin:0">🔗 Buka Galeri</a>
+          `
+              : `<small style="color:#94a3b8">Klik Upload Semua di atas saat ada sinyal.</small>`
+          }
+          <button onclick="delItem(${it.id})" style="background:#334155;color:#f87171;border:0;padding:6px 10px;border-radius:8px;font-size:.8rem;cursor:pointer;margin-left:auto">Hapus</button>
+        </div>
+      </div>
+    `,
+            )
+            .join("");
+        };
+      }
+
+      async function uploadAllQueue() {
+        if (!navigator.onLine) {
+          alert("Internet masih mati! Nyalakan hotspot/Wi-Fi dulu.");
+          return;
+        }
+        const btn = document.getElementById("btnUpAll");
+        btn.disabled = true;
+        btn.innerText = "⏳ Mengunggah semua kupon...";
+        const items = await new Promise(
+          (r) =>
+            (db
+              .transaction("kupon", "readonly")
+              .objectStore("kupon")
+              .getAll().onsuccess = (e) => r(e.target.result)),
+        );
+        for (const it of items) {
+          if (it.url) continue;
+          const u = await uploadPair(it.imgBlob, it.vidBlob, it.rawBlobs || []);
+          if (u) {
+            it.url = u;
+            await new Promise((r) => {
+              const tx = db.transaction("kupon", "readwrite");
+              tx.objectStore("kupon").put(it);
+              tx.oncomplete = r;
+            });
+          }
+        }
+        btn.disabled = false;
+        btn.innerText = "☁️ Upload Semua Kupon Offline ke Cloud";
+        updateCount();
+        openQueue();
+      }
+
+      function delItem(id) {
+        const tx = db.transaction("kupon", "readwrite");
+        tx.objectStore("kupon").delete(id);
+        tx.oncomplete = () => {
+          updateCount();
+          openQueue();
+        };
+      }
+
+      function dl() {
+        const a = document.createElement("a");
+        a.download = `Event_${formatKupon(kuponNum)}_${Date.now()}.jpg`;
+        a.href = document.getElementById("out").src;
+        a.click();
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (
+          document.getElementById("sCam").classList.contains("on") &&
+          ["Enter", " ", "AudioVolumeUp", "AudioVolumeDown"].includes(e.key)
+        ) {
+          e.preventDefault();
+          snap();
+        }
+      });
+
+      initGallery();
+    </script>
+  </body>
+</html>
