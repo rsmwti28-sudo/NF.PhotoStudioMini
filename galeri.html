@@ -23,6 +23,39 @@
         padding: 20px 16px 40px;
         min-height: 100vh;
       }
+      @media print {
+  @page {
+    size: 4in 6in;
+    margin: 0 !important;
+  }
+
+  body, html {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  /* Wajib ditambahkan agar gambar 4R (#out) muncul penuh 1 lembar */
+  #out {
+    visibility: visible !important;
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100vw !important;
+    height: 100vh !important;
+    max-width: none !important;
+    max-height: none !important;
+    object-fit: contain;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+  }
+}
+
       .wrap {
         max-width: 440px;
         margin: 0 auto;
