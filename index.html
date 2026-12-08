@@ -698,7 +698,7 @@
 
     <canvas id="cvs" hidden></canvas>
 
-    <script>
+  <script>
       const CLOUD_NAME = "aqx30b4q";
       const UPLOAD_PRESET = "Nf.StudioPhotoMini";
 
@@ -722,7 +722,7 @@
           p: 4,
           bg: "#B91C1C",
           tc: "#FEF2F2",
-          txt: "SNF.StudioPhotoMini",
+          txt: "NF.StudioPhotoMini",
         },
         {
           nama: "Soft Cream (4 Pose)",
@@ -847,7 +847,7 @@
         r.readAsDataURL(f);
       }
 
-      let facing = "user"; // "user" = kamera depan, "environment" = kamera belakang
+      let facing = "user";
 
       async function openCameraStream() {
         if (stream) {
@@ -883,9 +883,8 @@
       }
 
       async function switchCam() {
-        if (busy) return; // Jangan ganti kamera saat sedang hitung mundur
+        if (busy) return;
         facing = facing === "user" ? "environment" : "user";
-        // Otomatis matikan efek cermin jika pakai kamera belakang agar tulisan tidak terbalik
         mir = facing === "user";
         vid.classList.toggle("flip", !mir);
         await openCameraStream();
@@ -976,7 +975,6 @@
       }
 
       function takeShot() {
-        // Efek kilat layar (Screen Flash) saat jepret
         const flash = document.createElement("div");
         flash.style.cssText =
           "position:fixed;inset:0;background:#fff;z-index:9999;pointer-events:none;transition:opacity .25s";
@@ -1023,6 +1021,23 @@
         }
       }
 
+           function drawImageCover(ctx, img, x, y, w, h) {
+        const imgRatio = img.width / img.height;
+        const boxRatio = w / h;
+        let sx = 0,
+          sy = 0,
+          sw = img.width,
+          sh = img.height;
+        if (imgRatio > boxRatio) {
+          sw = img.height * boxRatio;
+          sx = (img.width - sw) / 2;
+        } else {
+          sh = img.width / boxRatio;
+          sy = (img.height - sh) / 2;
+        }
+        ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+      }
+
       function renderReviewPreview(vidBlob) {
         lastVidBlob = vidBlob;
 
@@ -1034,24 +1049,6 @@
         sx.fillRect(0, 0, 600, 1800);
         sx.filter = "contrast(1.06) brightness(1.03) saturate(1.08)";
         const h = (1540 - 25 * (poses - 1)) / poses;
-        function drawImageCover(ctx, img, x, y, w, h) {
-          const imgRatio = img.width / img.height;
-          const boxRatio = w / h;
-          let sx = 0,
-            sy = 0,
-            sw = img.width,
-            sh = img.height;
-          if (imgRatio > boxRatio) {
-            sw = img.height * boxRatio;
-            sx = (img.width - sw) / 2;
-          } else {
-            sh = img.width / boxRatio;
-            sy = (img.height - sh) / 2;
-          }
-          ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
-        }
-
-        // Lalu di dalam renderReviewPreview(), ganti baris photos.forEach(...) menjadi:
         photos.forEach((p, i) =>
           drawImageCover(sx, p, 35, 35 + i * (h + 25), 530, h),
         );
@@ -1084,11 +1081,11 @@
         rBar.innerHTML = photos
           .map(
             (p, idx) => `
-        <button class="retake-btn" onclick="retakePose(${idx})">
-          <img src="${p.toDataURL("image/jpeg", 0.5)}" style="width:48px;height:36px;object-fit:cover;border-radius:4px">
-          <span>🔄 Ulang #${idx + 1}</span>
-        </button>
-      `,
+          <button class="retake-btn" onclick="retakePose(${idx})">
+            <img src="${p.toDataURL("image/jpeg", 0.5)}" style="width:48px;height:36px;object-fit:cover;border-radius:4px">
+            <span>🔄 Ulang #${idx + 1}</span>
+          </button>
+        `,
           )
           .join("");
 
@@ -1152,7 +1149,7 @@
             qrs.innerText = "Mengunggah Strip, Video BTS & Foto Polos ke QR...";
             const url = await uploadPair(imgBlob, lastVidBlob, rawBlobs);
             if (url) {
-              new QRCode(qrc, { text: url, width: 170, height: 170 });
+              new QRCode(qrc, { text: url, width: 220, height: 220 });
               qrs.innerText =
                 "Scan QR di atas untuk unduh Photo Strip, Video BTS & Foto Polos!";
               saveToDB(
@@ -1188,20 +1185,27 @@
       }
 
       async function uploadSingleFile(blob, endpoint) {
-        const now = new Date();
-        const bulanFolder = `photobox_${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+        if (!blob) return null;
         const fd = new FormData();
         fd.append("file", blob);
         fd.append("upload_preset", UPLOAD_PRESET);
-        fd.append("folder", bulanFolder);
+
         const res = await fetch(
-          `https://cloudinary.com{CLOUD_NAME}/${endpoint}/upload`,
+          "https://cloudinary.com" +
+            CLOUD_NAME +
+            "/" +
+            endpoint +
+            "/upload",
           {
             method: "POST",
             body: fd,
           },
         );
         const json = await res.json();
+        if (!res.ok) {
+          console.error("Cloudinary error:", json);
+          return null;
+        }
         return json.secure_url || null;
       }
 
@@ -1209,17 +1213,20 @@
         try {
           const [stripUrl, vidUrl, ...rawUrls] = await Promise.all([
             uploadSingleFile(imgBlob, "image"),
-            uploadSingleFile(vidBlob, "video"),
+            vidBlob
+              ? uploadSingleFile(vidBlob, "video")
+              : Promise.resolve(null),
             ...rawBlobs.map((b) => uploadSingleFile(b, "image")),
           ]);
-          if (!stripUrl || !vidUrl) return null;
+          if (!stripUrl) return null;
           const validRaw = rawUrls.filter(Boolean).join(",");
           const base = window.location.href.substring(
             0,
             window.location.href.lastIndexOf("/"),
           );
-          return `${base}/galeri.html?img=${encodeURIComponent(stripUrl)}&vid=${encodeURIComponent(vidUrl)}&raw=${encodeURIComponent(validRaw)}`;
+          return `${base}/galeri.html?img=${encodeURIComponent(stripUrl)}&vid=${encodeURIComponent(vidUrl || "")}&raw=${encodeURIComponent(validRaw)}`;
         } catch (e) {
+          console.error("uploadPair error:", e);
           return null;
         }
       }
@@ -1278,7 +1285,7 @@
               ${
                 it.url
                   ? `
-                <a href="https://wa.me{encodeURIComponent('Halo ' + it.nama + ', ini link Photo Strip, Video BTS & Foto Polos kamu: ' + it.url)}" target="_blank" class="btn grn" style="padding:6px 12px;font-size:.8rem;margin:0">📲 Kirim WA</a>
+                <a href="https://wa.me{encodeURIComponent("Halo " + it.nama + ", ini link Photo Strip, Video BTS & Foto Polos kamu: " + it.url)}" target="_blank" class="btn grn" style="padding:6px 12px;font-size:.8rem;margin:0">📲 Kirim WA</a>
                 <a href="${it.url}" target="_blank" class="btn blu" style="padding:6px 12px;font-size:.8rem;margin:0">🔗 Buka Galeri</a>
               `
                   : `<small style="color:#94a3b8">Nyalakan Wi-Fi lalu tekan Upload Semua di atas.</small>`
@@ -1291,8 +1298,7 @@
             .join("");
         };
       }
-
-      async function uploadAllQueue() {
+          async function uploadAllQueue() {
         if (!navigator.onLine) {
           alert("Wi-Fi masih mati! Nyalakan internet dulu.");
           return;
