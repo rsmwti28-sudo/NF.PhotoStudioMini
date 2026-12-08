@@ -742,6 +742,7 @@
       let retakeIndex = -1,
         lastVidBlob = null,
         latestStripCanvas = null;
+      let poseClips = [];
       let stream = null,
         rec = null,
         chunks = [],
@@ -955,12 +956,18 @@
         busy = true;
         cap.disabled = true;
 
-        if (retakeIndex === -1 && rec && packageMode === "viral") {
-          if (rec.state === "inactive") rec.start();
-          else if (rec.state === "paused") rec.resume();
-          document.getElementById("rec").style.display = "block";
-        }
-
+       if (packageMode === "viral") {
+            chunks = [];
+            mime = MediaRecorder.isTypeSupported("video/mp4")
+              ? "video/mp4"
+              : "video/webm";
+            rec = new MediaRecorder(stream, { mimeType: mime });
+            rec.ondataavailable = (e) => {
+              if (e.data.size > 0) chunks.push(e.data);
+            };
+            rec.start();
+            document.getElementById("rec").style.display = "block";
+          }
         let n = 3;
         cnt.innerText = n;
         const t = setInterval(() => {
@@ -974,7 +981,7 @@
         }, 1000);
       }
 
-      function takeShot() {
+     async function takeShot() {
         const flash = document.createElement("div");
         flash.style.cssText =
           "position:fixed;inset:0;background:#fff;z-index:9999;pointer-events:none;transition:opacity .25s";
@@ -995,13 +1002,153 @@
         x.drawImage(vid, 0, 0, c.width, c.height);
         busy = false;
 
+               const clip = packageMode === "viral" ? await stopPoseClip() : null;
+
         if (retakeIndex !== -1) {
           photos[retakeIndex] = c;
+          if (clip) poseClips[retakeIndex] = clip;
           retakeIndex = -1;
           stopCam();
-          renderReviewPreview(lastVidBlob);
+          const rebuilt =
+            packageMode === "viral"
+              ? await buildAnimatedStripVideo(poseClips)
+              : null;
+          renderReviewPreview(rebuilt || lastVidBlob);
           return;
         }
+
+        if (clip) poseClips[photos.length] = clip;
+        photos.push(c);
+
+        if (photos.length < poses) {
+          cap.disabled = false;
+          cap.innerText = `Ambil Foto ${photos.length + 1} (Klik / Remote)`;
+        } else {
+          stopCam();
+          const liveStripBlob =
+            packageMode === "viral"
+              ? await buildAnimatedStripVideo(poseClips)
+              : null;
+          renderReviewPreview(liveStripBlob);
+        }
+      }
+
+          function stopPoseClip() {
+        return new Promise((resolve) => {
+          if (!rec || rec.state === "inactive") return resolve(null);
+          rec.onstop = () => {
+            document.getElementById("rec").style.display = "none";
+            resolve(chunks.length ? new Blob(chunks, { type: mime }) : null);
+          };
+          rec.stop();
+        });
+      }
+
+      async function buildAnimatedStripVideo(clips, durationMs = 3000) {
+        const list = (clips || []).filter(Boolean);
+        if (!list.length) return null;
+
+        const scale = 0.6;
+        const W = 600 * scale;
+        const H = 1800 * scale;
+        const slotH = ((1540 - 25 * (poses - 1)) / poses) * scale;
+
+        const canvas = document.createElement("canvas");
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext("2d");
+
+        const urls = list.map((b) => URL.createObjectURL(b));
+        const videos = await Promise.all(
+          urls.map(
+            (src) =>
+              new Promise((resolve) => {
+                const v = document.createElement("video");
+                v.src = src;
+                v.muted = true;
+                v.loop = true;
+                v.playsInline = true;
+                v.onloadeddata = () => resolve(v);
+                v.onerror = () => resolve(null);
+              }),
+          ),
+        );
+
+        const validVideos = videos.filter(Boolean);
+        if (!validVideos.length) {
+          urls.forEach((u) => URL.revokeObjectURL(u));
+          return null;
+        }
+
+        await Promise.all(validVideos.map((v) => v.play().catch(() => {})));
+
+        const recMime = MediaRecorder.isTypeSupported("video/mp4")
+          ? "video/mp4"
+          : "video/webm";
+        const outChunks = [];
+        const outStream = canvas.captureStream(24);
+        const outRec = new MediaRecorder(outStream, {
+          mimeType: recMime,
+          videoBitsPerSecond: 1_500_000,
+        });
+        outRec.ondataavailable = (e) => {
+          if (e.data.size > 0) outChunks.push(e.data);
+        };
+
+        let rafId = 0;
+        function drawFrame() {
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(0, 0, W, H);
+
+          validVideos.forEach((v, i) => {
+            const y = 35 * scale + i * (slotH + 25 * scale);
+            const x = 35 * scale;
+            const w = 530 * scale;
+            const vr = (v.videoWidth || 4) / (v.videoHeight || 3);
+            const br = w / slotH;
+            let sx = 0,
+              sy = 0,
+              sw = v.videoWidth,
+              sh = v.videoHeight;
+            if (vr > br) {
+              sw = v.videoHeight * br;
+              sx = (v.videoWidth - sw) / 2;
+            } else {
+              sh = v.videoWidth / br;
+              sy = (v.videoHeight - sh) / 2;
+            }
+
+            ctx.save();
+            if (mir) {
+              ctx.translate(x + w, y);
+              ctx.scale(-1, 1);
+              ctx.drawImage(v, sx, sy, sw, sh, 0, 0, w, slotH);
+            } else {
+              ctx.drawImage(v, sx, sy, sw, sh, x, y, w, slotH);
+            }
+            ctx.restore();
+          });
+
+          if (frameImg) ctx.drawImage(frameImg, 0, 0, W, H);
+          rafId = requestAnimationFrame(drawFrame);
+        }
+
+        return await new Promise((resolve) => {
+          outRec.onstop = () => {
+            cancelAnimationFrame(rafId);
+            validVideos.forEach((v) => v.pause());
+            urls.forEach((u) => URL.revokeObjectURL(u));
+            resolve(
+              outChunks.length ? new Blob(outChunks, { type: recMime }) : null,
+            );
+          };
+          outRec.start();
+          drawFrame();
+          setTimeout(() => outRec.stop(), durationMs);
+        });
+      }
+
+
 
         photos.push(c);
         if (photos.length < poses) {
