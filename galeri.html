@@ -143,18 +143,26 @@
     </div>
 
     <script>
-      const params = new URLSearchParams(window.location.search);
-      const fotoUrl = params.get("img");
-      const videoUrl = params.get("vid");
-      const rawParam = params.get("raw");
-      const container = document.getElementById("content");
+  const params = new URLSearchParams(window.location.search);
+  const cloudName = params.get("c") || "aqx30b4q";
 
-      if (fotoUrl) {
-        const dlStrip = fotoUrl.replace(
-          "/upload/",
-          "/upload/fl_attachment:NF_Studiophoto_Strip/",
-        );
-        let html = `
+  function expandCld(val, type = "image") {
+    if (!val) return "";
+    if (val.startsWith("http")) return val;
+    return `https://cloudinary.com{cloudName}/${type}/upload/${val}`;
+  }
+
+  const fotoUrl = expandCld(params.get("img"), "image");
+  const videoUrl = expandCld(params.get("vid"), "video");
+  const rawParam = params.get("raw");
+  const container = document.getElementById("content");
+
+  if (fotoUrl) {
+    const dlStrip = fotoUrl.replace(
+      "/upload/",
+      "/upload/fl_attachment:NF_Studiophoto_Strip/",
+    );
+    let html = `
       <div class="card">
         <h3>🖼️ Hasil Photo Strip</h3>
         <img src="${fotoUrl}" alt="Photo Strip" class="res-img">
@@ -162,44 +170,49 @@
       </div>
     `;
 
-        if (videoUrl) {
-          const dlVid = videoUrl.replace(
-            "/upload/",
-            "/upload/fl_attachment:NF_Studiophoto_BTS/",
-          );
-          html += `
+    if (videoUrl) {
+      const dlVid = videoUrl.replace(
+        "/upload/",
+        "/upload/fl_attachment:NF_Studiophoto_BTS/",
+      );
+      html += `
         <div class="card">
           <h3>🎬 Video Momen (BTS)</h3>
           <video src="${videoUrl}" controls autoplay loop muted playsinline></video>
           <a href="${dlVid}" class="btn btn-vid">⬇ Simpan Video BTS</a>
         </div>
       `;
-        }
+    }
 
-        if (rawParam) {
-          const rawList = rawParam.split(",").filter(Boolean);
-          if (rawList.length > 0) {
-            html += `<div class="card"><h3>📷 Foto Polos (Tanpa Bingkai)</h3>`;
-            rawList.forEach((rUrl, i) => {
-              const dlRaw = rUrl.replace(
-                "/upload/",
-                `/upload/fl_attachment:NF_Studiophoto_Pose_${i + 1}/`,
-              );
-              html += `
+    if (rawParam) {
+      const rawList = rawParam
+        .split(",")
+        .filter(Boolean)
+        .map((item) => expandCld(item, "image"));
+
+      if (rawList.length > 0) {
+        html += `<div class="card"><h3>📷 Foto Polos (Tanpa Bingkai)</h3>`;
+        rawList.forEach((rUrl, i) => {
+          const dlRaw = rUrl.replace(
+            "/upload/",
+            `/upload/fl_attachment:NF_Studiophoto_Pose_${i + 1}/`,
+          );
+          html += `
             <div style="margin-bottom:${i < rawList.length - 1 ? "20px" : "0"}">
               <img src="${rUrl}" alt="Foto Polos ${i + 1}" class="res-img">
               <a href="${dlRaw}" class="btn btn-raw">⬇ Simpan Foto Polos #${i + 1}</a>
             </div>
           `;
-            });
-            html += `</div>`;
-          }
-        }
-
-        container.innerHTML = html;
-      } else {
-        container.innerHTML = `<div class="card"><p style="color:#795548">Link tidak ditemukan atau sesi sudah kedaluwarsa.</p></div>`;
+        });
+        html += `</div>`;
       }
-    </script>
+    }
+
+    container.innerHTML = html;
+  } else {
+    container.innerHTML = `<div class="card"><p style="color:#795548">Link tidak ditemukan atau sesi sudah kedaluwarsa.</p></div>`;
+  }
+</script>
+
   </body>
 </html>
