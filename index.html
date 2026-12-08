@@ -891,12 +891,13 @@
         await openCameraStream();
       }
 
-      async function startCam() {
+          async function startCam() {
         retakeIndex = -1;
         photos = [];
         chunks = [];
         rec = null;
         lastVidBlob = null;
+        poseClips = [];
         document.getElementById("btnBackFrame").style.visibility = "visible";
         document.getElementById("btnResetCam").style.display = "inline-block";
         document.getElementById("ses").innerText =
@@ -906,22 +907,8 @@
         go("s3");
 
         await openCameraStream();
-
-        if (packageMode === "viral") {
-          mime = MediaRecorder.isTypeSupported("video/mp4")
-            ? "video/mp4"
-            : "video/webm";
-          rec = new MediaRecorder(stream, { mimeType: mime });
-          rec.ondataavailable = (e) => {
-            if (e.data.size > 0) chunks.push(e.data);
-          };
-          rec.onstop = () => {
-            const blob = new Blob(chunks, { type: mime });
-            stopCam();
-            renderReviewPreview(blob);
-          };
-        }
       }
+
 
       async function retakePose(idx) {
         retakeIndex = idx;
@@ -951,23 +938,24 @@
         startCam();
       }
 
-      function snap() {
+            function snap() {
         if (busy || (retakeIndex === -1 && photos.length >= poses)) return;
         busy = true;
         cap.disabled = true;
 
-       if (packageMode === "viral") {
-            chunks = [];
-            mime = MediaRecorder.isTypeSupported("video/mp4")
-              ? "video/mp4"
-              : "video/webm";
-            rec = new MediaRecorder(stream, { mimeType: mime });
-            rec.ondataavailable = (e) => {
-              if (e.data.size > 0) chunks.push(e.data);
-            };
-            rec.start();
-            document.getElementById("rec").style.display = "block";
-          }
+        if (packageMode === "viral") {
+          chunks = [];
+          mime = MediaRecorder.isTypeSupported("video/mp4")
+            ? "video/mp4"
+            : "video/webm";
+          rec = new MediaRecorder(stream, { mimeType: mime });
+          rec.ondataavailable = (e) => {
+            if (e.data.size > 0) chunks.push(e.data);
+          };
+          rec.start();
+          document.getElementById("rec").style.display = "block";
+        }
+
         let n = 3;
         cnt.innerText = n;
         const t = setInterval(() => {
@@ -980,6 +968,7 @@
           }
         }, 1000);
       }
+
 
      async function takeShot() {
         const flash = document.createElement("div");
