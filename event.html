@@ -984,20 +984,21 @@
         );
       }
 
-      async function uploadSingleFile(blob, endpoint) {
+           async function uploadSingleFile(blob, endpoint) {
         if (!blob) return null;
         const fd = new FormData();
         fd.append("file", blob);
         fd.append("upload_preset", UPLOAD_PRESET);
 
-        const res = await fetch(
-          "https://cloudinary.com" +
-            CLOUD_NAME +
-            "/" +
-            endpoint +
-            "/upload",
-          { method: "POST", body: fd },
-        );
+        const apiHost = "api." + "cloudinary.com";
+        const apiVer = "/v1" + "_1/";
+        const uploadUrl =
+          "https://" + apiHost + apiVer + CLOUD_NAME + "/" + endpoint + "/upload";
+
+        const res = await fetch(uploadUrl, {
+          method: "POST",
+          body: fd,
+        });
         const json = await res.json();
         if (!res.ok) {
           console.error("Cloudinary error:", json);
@@ -1082,7 +1083,7 @@
               ${
                 it.url
                   ? `
-                <a href="https://wa.me{encodeURIComponent("Halo, ini link Photo Strip, Video BTS & Foto Polos untuk " + it.nama + ": " + it.url)}" target="_blank" class="btn grn" style="padding:6px 12px;font-size:.8rem;margin:0">📲 Kirim WA</a>
+                <a href="${"https://" + "wa.me" + "/?text=" + encodeURIComponent("Halo " + it.nama + ", ini link Photo Strip, Video BTS & Foto Polos kamu: " + it.url)}" target="_blank" class="btn grn" style="padding:6px 12px;font-size:.8rem;margin:0">📲 Kirim WA</a>
                 <a href="${it.url}" target="_blank" class="btn blu" style="padding:6px 12px;font-size:.8rem;margin:0">🔗 Buka Galeri</a>
               `
                   : `<small style="color:#94a3b8">Klik Upload Semua di atas saat ada sinyal.</small>`
