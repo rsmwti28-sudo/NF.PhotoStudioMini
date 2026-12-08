@@ -387,27 +387,39 @@
         border: 1px solid #e6d5c3;
       }
 
-      @media print {
-        @page {
-          size: 4in 6in;
-          margin: 0;
-        }
-        body * {
-          visibility: hidden;
-        }
-        #out {
-          visibility: visible;
-          position: fixed;
-          inset: 0;
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-          margin: 0;
-          border-radius: 0;
-          border: 0;
-          box-shadow: none;
-        }
-      }
+     @media print {
+  @page {
+    size: 4in 6in;
+    margin: 0 !important;
+  }
+
+  body, html {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  /* Wajib ditambahkan agar gambar 4R (#out) muncul penuh 1 lembar */
+  #out {
+    visibility: visible !important;
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100vw !important;
+    height: 100vh !important;
+    max-width: none !important;
+    max-height: none !important;
+    object-fit: contain;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+  }
+}
+
     </style>
   </head>
   <body>
