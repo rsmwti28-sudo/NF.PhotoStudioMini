@@ -1,4 +1,4 @@
-const CACHE_NAME = "photobox-offline-v9";
+const CACHE_NAME = "photobox-offline-v8";
 const ASSETS = [
   "./",
   "./index.html",
@@ -15,27 +15,53 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)),
-        ),
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)),
       ),
+    ),
   );
   self.clients.claim();
 });
 
 self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET" || e.request.url.includes("cloudinary.com")) {
+  const req = e.request;
+  if (req.method !== "GET" || req.url.includes("cloudinary.com")) {
     return;
   }
 
-  // Biar link galeri (?img=...&vid=...&raw=...) tetap cocok dengan ./galeri.html saat offline
-  if (e.request.url.includes("galeri.html")) {
-    e.respondWith(fetch(e.request).catch(() => caches.match("./galeri.html")));
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) {
     return;
   }
 
-  e.respondWith(caches.match(e.request).then((res) => res || fetch(e.request)));
+  const isHtml =
+    req.mode === "navigate" ||
+    url.pathname === "/" ||
+    url.pathname.endsWith(".html");
+
+  if (isHtml) {
+    const fallbackKey = url.pathname.endsWith("galeri.html")
+      ? "./galeri.html"
+      : url.pathname.endsWith("event.html")
+        ? "./event.html"
+        : "./index.html";
+
+    e.respondWith(
+      fetch(req, { cache: "no-store" })
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(fallbackKey, copy));
+          }
+          return res;
+        })
+        .catch(() =>
+          caches.match(req).then((r) => r || caches.match(fallbackKey)),
+        ),
+    );
+    return;
+  }
+
+  e.respondWith(caches.match(req).then((res) => res || fetch(req)));
 });
