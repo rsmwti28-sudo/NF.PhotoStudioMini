@@ -1193,14 +1193,14 @@
         fd.append("file", blob);
         fd.append("upload_preset", UPLOAD_PRESET);
 
-        const res = await fetch(
-         "https://cloudinary.com" + CLOUD_NAME + "/" + endpoint + "/upload",
-,
+              const res = await fetch(
+          "https://cloudinary.com" + CLOUD_NAME + "/" + endpoint + "/upload",
           {
             method: "POST",
             body: fd,
           },
         );
+
         const json = await res.json();
         if (!res.ok) {
           console.error("Cloudinary error:", json);
