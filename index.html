@@ -1194,7 +1194,8 @@
         fd.append("upload_preset", UPLOAD_PRESET);
 
         const res = await fetch(
-          "https://cloudinary.com" + CLOUD_NAME + "/" + endpoint + "/upload",
+         "https://cloudinary.com" + CLOUD_NAME + "/" + endpoint + "/upload",
+,
           {
             method: "POST",
             body: fd,
