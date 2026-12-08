@@ -1,4 +1,4 @@
-const CACHE_NAME = "photobox-offline-v4.1";
+const CACHE_NAME = "photobox-offline-v4";
 const ASSETS = [
   "./",
   "./index.html",
