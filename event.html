@@ -1009,7 +1009,7 @@
             sy = 0,
             sw = v.videoWidth || 640,
             sh = v.videoHeight || 480;
-          if (vr > br) {
+                  if (vr > br) {
             sw = sh * br;
             sx = ((v.videoWidth || 640) - sw) / 2;
           } else {
@@ -1018,11 +1018,6 @@
           }
 
           ctx.save();
-          if (mir) {
-            ctx.translate(x + w, y);
-            ctx.scale(-1, 1);
-            ctx.drawImage(v, sx, sy, sw, sh, 0, 0, w, slotH);
-          } else {
           if (mir) {
             ctx.translate(x + w, y);
             ctx.scale(-1, 1);
