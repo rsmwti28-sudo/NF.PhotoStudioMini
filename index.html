@@ -1139,22 +1139,6 @@
 
 
 
-        photos.push(c);
-        if (photos.length < poses) {
-          if (rec && rec.state === "recording") {
-            rec.pause();
-            document.getElementById("rec").style.display = "none";
-          }
-          cap.disabled = false;
-          cap.innerText = `Ambil Foto ${photos.length + 1} (Klik / Remote)`;
-        } else {
-          if (packageMode === "viral" && rec && rec.state !== "inactive") {
-            rec.stop();
-          } else {
-            stopCam();
-            renderReviewPreview(null);
-          }
-        }
       
 
            function drawImageCover(ctx, img, x, y, w, h) {
