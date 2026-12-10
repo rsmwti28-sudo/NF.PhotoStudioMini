@@ -1,4 +1,4 @@
-const CACHE_NAME = "photobox-offline-v9"; // Ganti v1 ke v2 agar cache lama ter-refresh
+const CACHE_NAME = "photobox-offline-v10"; // Ganti v1 ke v2 agar cache lama ter-refresh
 const ASSETS = [
   "./",
   "./index.html",
