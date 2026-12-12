@@ -2135,15 +2135,34 @@
         );
       }
 
-      window.addEventListener("keydown", (e) => {
-        if (
-          document.getElementById("sCam").classList.contains("on") &&
-          ["Enter", " ", "AudioVolumeUp", "AudioVolumeDown"].includes(e.key)
-        ) {
-          e.preventDefault();
-          snap();
-        }
+        // Tangkap semua variasi sinyal dari Remote AB Shutter 3 (iOS & Android)
+      ["keydown", "keyup"].forEach((evtName) => {
+        window.addEventListener(evtName, (e) => {
+          const isCamScreen = document
+            .getElementById("s3") // <-- Ganti "s3" menjadi "sCam" untuk di event.html!
+            .classList.contains("on");
+          if (!isCamScreen) return;
+
+          const validKeys = [
+            "Enter",
+            " ",
+            "AudioVolumeUp",
+            "AudioVolumeDown",
+            "VolumeUp",
+            "VolumeDown",
+          ];
+          const validCodes =;
+
+          if (validKeys.includes(e.key) || validCodes.includes(e.keyCode)) {
+            e.preventDefault();
+            if (evtName === "keydown" && !busy) {
+              snap();
+            }
+          }
+        });
       });
+
+
 
       if ("serviceWorker" in navigator) {
         navigator.serviceWorker.register("./sw.js").catch(() => {});
