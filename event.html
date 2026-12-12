@@ -2139,7 +2139,7 @@
       ["keydown", "keyup"].forEach((evtName) => {
         window.addEventListener(evtName, (e) => {
           const isCamScreen = document
-            .getElementById("s3") // <-- Ganti "s3" menjadi "sCam" untuk di event.html!
+            .getElementById("sCam") // <-- Ganti "s3" menjadi "sCam" untuk di event.html!
             .classList.contains("on");
           if (!isCamScreen) return;
 
@@ -2151,7 +2151,7 @@
             "VolumeUp",
             "VolumeDown",
           ];
-          const validCodes =;
+          const validCodes =[13, 32, 174, 175];
 
           if (validKeys.includes(e.key) || validCodes.includes(e.keyCode)) {
             e.preventDefault();
