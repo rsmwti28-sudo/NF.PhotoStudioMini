@@ -2597,7 +2597,7 @@
             "VolumeUp",
             "VolumeDown",
           ];
-          const validCodes =;
+          const validCodes =[13, 32, 174, 175];
 
           if (validKeys.includes(e.key) || validCodes.includes(e.keyCode)) {
             e.preventDefault();
